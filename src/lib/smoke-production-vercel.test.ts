@@ -11,7 +11,7 @@ async function robotsResult(robots: Record<string, string>, baseUrl = VERCEL, si
   return (await checkSecurityHeaders(smokeContext)).at(-1)
 }
 
-describe('il noindex su un indirizzo di Vercel che non è siteUrl', () => {
+describe('il noindex su un indirizzo di Vercel, anche quando è siteUrl', () => {
   it.each(['noindex, nofollow', 'none', 'NOINDEX'])('passa con «%s», come lo mette vercel.json', async (value) => {
     expect(await robotsResult({ 'x-robots-tag': value })).toEqual({
       check: 'x-robots-tag noindex sull’indirizzo di Vercel',
@@ -21,6 +21,14 @@ describe('il noindex su un indirizzo di Vercel che non è siteUrl', () => {
 
   it('senza x-robots-tag fallisce: un indirizzo di Vercel indicizzabile è il guasto', async () => {
     expect(await robotsResult({})).toMatchObject({ status: 'fail', detail: `assente su ${VERCEL}` })
+  })
+
+  it('vale anche su siteUrl, con le maiuscole o la barra finale', async () => {
+    expect(await robotsResult({ 'x-robots-tag': 'noindex, nofollow' }, VERCEL, 'https://Prova.vercel.app/')).toEqual({
+      check: 'x-robots-tag noindex sull’indirizzo di Vercel',
+      status: 'pass',
+    })
+    expect(await robotsResult({}, VERCEL, VERCEL)).toMatchObject({ status: 'fail', detail: `assente su ${VERCEL}` })
   })
 
   it.each(['nofollow', 'max-image-preview:none', 'googlebot: noindex'])(
@@ -35,13 +43,6 @@ describe('il noindex su un indirizzo di Vercel che non è siteUrl', () => {
 })
 
 describe('il controllo di sempre, nessun x-robots-tag', () => {
-  it('resta su siteUrl anche quando è un indirizzo di Vercel, con le maiuscole o la barra finale', async () => {
-    expect(await robotsResult({}, VERCEL, 'https://Prova.vercel.app/')).toEqual({
-      check: 'nessun x-robots-tag sull’host di produzione',
-      status: 'pass',
-    })
-  })
-
   it('resta su un host che non è di Vercel, anche quando non è siteUrl', async () => {
     expect(await robotsResult({ 'x-robots-tag': 'noindex' }, 'https://anteprima.prova.test')).toMatchObject({
       check: 'nessun x-robots-tag sull’host di produzione',

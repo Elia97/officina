@@ -78,6 +78,17 @@ describe('check smoke e il dominio che non serve ancora la produzione', () => {
     expect(lines.join('\n')).toContain(`da smoke.url, al posto di ${SITE}: con il dominio la voce esce`)
   })
 
+  it('con siteUrl stesso su Vercel il noindex deve esserci e il www si salta', async () => {
+    const { status, hosts, lines } = await smoke({}, [], VERCEL)
+
+    expect(status).toBe(0)
+    expect(hosts).toEqual(new Set(['prova.vercel.app']))
+    expect(lines).toContain('✓ x-robots-tag noindex sull’indirizzo di Vercel')
+    expect(lines).toContain(
+      '- www → apice 308 (saltato: siteUrl è un indirizzo di Vercel: il www arriva con il dominio)',
+    )
+  })
+
   it('un URL passato a mano vince su smoke.url', async () => {
     const { status, hosts, lines } = await smoke({ url: VERCEL }, [SITE])
 
