@@ -1,6 +1,6 @@
 import type { VerifiedRoute } from './routes.ts'
 import { checkOnDemandPages, type OnDemandPage } from './smoke-on-demand.ts'
-import { checkRobotsTag } from './smoke-robots.ts'
+import { checkRobotsTag, isVercelHost } from './smoke-robots.ts'
 
 export interface SmokeResponse {
   ok: boolean
@@ -142,6 +142,8 @@ export async function checkBotIdChallenge({ get, baseUrl, botIdRequired }: Smoke
 export async function checkCanonicalHost({ get, baseUrl, siteUrl }: SmokeContext): Promise<CheckResult[]> {
   const check = 'www → apice 308'
   if (baseUrl !== siteUrl) return [skip(check, `l’URL di base non è ${siteUrl}`)]
+  if (isVercelHost(new URL(siteUrl).hostname))
+    return [skip(check, 'siteUrl è un indirizzo di Vercel: il www arriva con il dominio')]
   try {
     const response = await get(`https://www.${new URL(siteUrl).host}/`)
     const location = response.headers.get('location') ?? ''

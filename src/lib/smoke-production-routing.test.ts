@@ -50,6 +50,20 @@ describe('checkCanonicalHost', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
+  it('skips without making a request when siteUrl is itself a Vercel address', async () => {
+    const get = vi.fn(always({}))
+    const vercel = { ...context(get, 'https://prova.vercel.app'), siteUrl: 'https://prova.vercel.app' }
+
+    const [result] = await checkCanonicalHost(vercel)
+
+    expect(result).toEqual({
+      check: 'www → apice 308',
+      status: 'skip',
+      detail: 'siteUrl è un indirizzo di Vercel: il www arriva con il dominio',
+    })
+    expect(get).not.toHaveBeenCalled()
+  })
+
   it('passes on a 308 whose location points at the apex', async () => {
     const get = vi.fn(always({ status: 308, headers: { location: `${SITE_URL}/` } }))
 
