@@ -1,12 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { type ServerFile, ssrRoutes } from './vercel-build.ts'
+import { ssrRoutes } from './vercel-build.ts'
+import type { ServerFile } from './vercel-manifest.ts'
 
 const FUNCTIONS = '.vercel/output/_functions'
 const SERVER_OUTPUT = 'dist/server'
 
-export type PageEntries = { route: string; entries: string[]; stylesheets: string[] }
+export type PageEntries = { route: string; entries: string[]; stylesheets: string[]; inline: string[] }
 
 export type SsrReading = {
   pages: PageEntries[]
@@ -40,7 +41,12 @@ export function readSsr(hasHtml: boolean): SsrReading {
   }
   return {
     ...none,
-    pages: routes.map(({ route, entries, stylesheets }) => ({ route, entries, stylesheets: stylesheets ?? [] })),
+    pages: routes.map(({ route, entries, stylesheets, inline }) => ({
+      route,
+      entries,
+      stylesheets: stylesheets ?? [],
+      inline,
+    })),
     failures: routes.flatMap(({ route, unmapped, unknownIslands, stylesheets }) => [
       ...(unmapped ? [`${route}: nessun chunk server in ${FUNCTIONS}, la misura non coprirebbe le isole`] : []),
       ...(stylesheets === null ? [`${route}: il manifest non dice quali fogli di stile collega la rotta`] : []),

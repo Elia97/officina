@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { budgetFor, deferredClosure, htmlEntries, parseEdges, staticClosure } from './bundle-budget.ts'
+import {
+  budgetFor,
+  deferredClosure,
+  htmlEntries,
+  htmlInlineModules,
+  parseEdges,
+  staticClosure,
+} from './bundle-budget.ts'
 
 const graph = (edges: Record<string, { static?: string[]; dynamic?: string[] }>) =>
   new Map(
@@ -35,6 +42,22 @@ describe('htmlEntries', () => {
     ['fra apici singoli', "<script src='/_astro/page.js'></script>"],
   ])('riconosce lo script %s', (_, html) => {
     expect(htmlEntries(html)).toEqual(['page.js'])
+  })
+})
+
+describe('htmlInlineModules', () => {
+  it('prende il codice dei moduli scritti nella pagina, e soltanto quello', () => {
+    const html = [
+      '<script type="module">document.body.dataset.ok = "1"</script>',
+      "<script defer type='module' data-astro-exec>focus()</script>",
+      '<script type="module" src="/_astro/page.js"></script>',
+      '<script>window.dataLayer = []</script>',
+      '<script type="application/ld+json">{"@type":"WebSite"}</script>',
+      '<link rel="modulepreload" href="/_astro/page.js">',
+      '<script type="module">  </script>',
+    ].join('\n')
+
+    expect(htmlInlineModules(html)).toEqual(['document.body.dataset.ok = "1"', 'focus()'])
   })
 })
 

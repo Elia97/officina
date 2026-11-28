@@ -35,6 +35,12 @@ export function htmlStylesheets(html: string): string[] {
   return [...new Set(links.map((tag) => tag.match(LOCAL_STYLESHEET)?.[1]).filter((name) => name !== undefined))]
 }
 
+const INLINE_MODULE = /<script\b(?=[^>]*\btype=["']?module\b)(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi
+
+/** Astro inlinea nell'HTML solo i chunk senza import statici né dinamici (`shouldInlineScriptChunk`, Astro 7.4.12). */
+export const htmlInlineModules = (html: string): string[] =>
+  [...html.matchAll(INLINE_MODULE)].map(([, code]) => code as string).filter((code) => code.trim() !== '')
+
 /** `unknown`: i nomi citati che in `dist/client/_astro` non ci sono — saltarli vorrebbe dire misurare meno del vero. */
 export type Closure = { reached: Set<string>; unknown: Set<string> }
 

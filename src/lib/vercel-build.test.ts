@@ -1,65 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { type ServerFile, ssrRoutes } from './vercel-build.ts'
-
-type RouteData = { type?: string; origin?: string; prerender?: boolean; route?: unknown; component?: unknown }
-
-const page = (
-  route: string,
-  component: string,
-  extra: RouteData = {},
-  scripts: object[] = [],
-  styles: object[] = [],
-) => ({
-  scripts,
-  styles,
-  routeData: { type: 'page', origin: 'project', prerender: false, route, component, ...extra },
-})
-
-const PAGE_MAP = [
-  'var _page0 = () => import("./chunks/home.mjs");',
-  'var _page1 = () => import("./chunks/about.mjs");',
-  'const pageMap = new Map([',
-  '\t["src/pages/index.astro", _page0],',
-  '\t["src/pages/about.astro", _page1],',
-  '\t["src/pages/orphan.astro", _page9]',
-  ']);',
-].join('\n')
-
-const entry = (manifest: object): ServerFile => ({
-  path: 'entry.mjs',
-  source: `${PAGE_MAP}\nvar _manifest = deserializeManifest(${JSON.stringify(manifest)});\n`,
-})
-
-const chunk = (name: string, source: string): ServerFile => ({ path: `chunks/${name}`, source })
-
-const MODULES = {
-  '@/components/search': '_astro/search.A1.js',
-  'src/components/header.astro?astro&type=script&index=0&lang.ts': '_astro/header.B2.js',
-  'src/components/menu.astro?astro&type=script&index=0&lang.ts': '_astro/menu.C3.js',
-  '@astrojs/react/client.js': '_astro/client.D4.js',
-  'src/content/posts/uno.mdx': 'chunks/uno.mjs',
-}
-
-const INLINED = [['src/components/menu.astro?astro&type=script&index=0&lang.ts', 'console.log("}{")']]
-
-const SITE = [
-  chunk('home.mjs', 'import { a } from "./layout.mjs";\nrender("@/components/search");\n'),
-  chunk('about.mjs', 'import "./layout.mjs";\n'),
-  chunk(
-    'layout.mjs',
-    [
-      'import "./about.mjs";',
-      'import "./missing.mjs";',
-      'import "../entry.mjs";',
-      'renderScript("src/components/header.astro?astro&type=script&index=0&lang.ts");',
-      'renderScript("src/components/menu.astro?astro&type=script&index=0&lang.ts");',
-    ].join('\n'),
-  ),
-]
-
-const routesOf = (routes: object[]) =>
-  ssrRoutes([entry({ routes, entryModules: MODULES, inlinedScripts: INLINED }), ...SITE])
+import { chunk, entry, INLINED, MODULES, page, routesOf } from './test-helpers/ssr-manifest.ts'
+import { ssrRoutes } from './vercel-build.ts'
 
 describe('il manifest di Astro', () => {
   it('manca: la build non è in una forma riconosciuta', () => {
@@ -123,7 +65,7 @@ describe('le rotte misurate', () => {
 
   it('senza un chunk server da seguire restano segnate, invece di misurare meno del vero', () => {
     expect(routesOf([page('/orfana', 'src/pages/orphan.astro')])).toEqual([
-      { route: '/orfana', entries: [], stylesheets: [], unmapped: true, unknownIslands: [] },
+      { route: '/orfana', entries: [], stylesheets: [], inline: [], unmapped: true, unknownIslands: [] },
     ])
   })
 
@@ -147,6 +89,30 @@ describe('le rotte misurate', () => {
     ]
 
     expect(ssrRoutes(files)?.[0]?.unknownIslands).toEqual(['@/components/ghost'])
+  })
+})
+
+describe('gli script incorporati nella pagina', () => {
+  it('sono quelli che i chunk server della rotta nominano, con il loro codice', () => {
+    expect(routesOf([page('/chi-siamo', 'src/pages/about.astro')])?.[0]?.inline).toEqual(['console.log("}{")'])
+  })
+
+  it('mancano dove nessun chunk server li nomina', () => {
+    const files = [
+      entry({ routes: [page('/', 'src/pages/index.astro')], entryModules: MODULES, inlinedScripts: INLINED }),
+      chunk('home.mjs', 'render("@/components/search");\n'),
+    ]
+
+    expect(ssrRoutes(files)?.[0]?.inline).toEqual([])
+  })
+
+  it('comprendono quelli che il manifest scrive fra gli script della rotta', () => {
+    const scripts = [{ type: 'inline', value: 'go()' }, { type: 'inline' }]
+
+    expect(routesOf([page('/chi-siamo', 'src/pages/about.astro', {}, scripts)])?.[0]?.inline).toEqual([
+      'go()',
+      'console.log("}{")',
+    ])
   })
 })
 

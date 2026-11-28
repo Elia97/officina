@@ -7,18 +7,16 @@ import process from 'node:process'
 import { gzipSync } from 'node:zlib'
 
 import {
-  type Budget,
-  budgetFor,
   type Chunk,
   CSS_BUDGET_GZIP,
-  deferredClosure,
   htmlEntries,
+  htmlInlineModules,
   htmlStylesheets,
   parseEdges,
   type Stylesheet,
-  staticClosure,
 } from '../lib/bundle-budget.ts'
 import { type CssMeasure, inlineStyles, measureCss, rangeQueryFailures, routeCount } from '../lib/bundle-css.ts'
+import { gz, type MeasuredPage, measurePages, overBudgetFailures, printPages } from '../lib/bundle-pages.ts'
 import { type PageEntries, readSsr, type SsrReading } from '../lib/bundle-ssr.ts'
 import { missingInput } from '../lib/cli.ts'
 import { loadConfig } from '../lib/config.ts'
@@ -35,10 +33,6 @@ import {
 const DIST = 'dist/client'
 const ASSETS = join(DIST, '_astro')
 const PAGES = 'src/pages'
-
-type MeasuredPage = { route: string; gzip: number; deferredGzip: number; budget: Budget; unknown: string[] }
-
-const gz = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
 
 function readStylesheets(): Stylesheet[] {
   return filesWithExtension(ASSETS, '.css').map((path) => ({
@@ -59,28 +53,13 @@ function readChunks(): Map<string, Chunk> {
 function htmlPages(): PageEntries[] {
   return filesWithExtension(DIST, '.html').map((htmlPath) => {
     const html = readFileSync(htmlPath, 'utf8')
-    return { route: routeOf(htmlPath, DIST), entries: htmlEntries(html), stylesheets: htmlStylesheets(html) }
+    return {
+      route: routeOf(htmlPath, DIST),
+      entries: htmlEntries(html),
+      stylesheets: htmlStylesheets(html),
+      inline: htmlInlineModules(html),
+    }
   })
-}
-
-function measurePages(
-  pages: readonly PageEntries[],
-  chunks: Map<string, Chunk>,
-  budgets: readonly Budget[],
-): MeasuredPage[] {
-  const total = (names: Set<string>) => [...names].reduce((sum, name) => sum + (chunks.get(name)?.gzip ?? 0), 0)
-  return pages
-    .map(({ route, entries }) => {
-      const { reached, unknown } = staticClosure(entries, chunks)
-      return {
-        route,
-        gzip: total(reached),
-        deferredGzip: total(deferredClosure(reached, chunks)),
-        budget: budgetFor(route, budgets),
-        unknown: [...unknown].sort(),
-      }
-    })
-    .sort((a, b) => b.gzip - a.gzip)
 }
 
 // Zero JavaScript su una rotta è un esito normale in Astro; un nome citato che fra i chunk non c'è
@@ -89,30 +68,6 @@ function unknownChunkFailures(pages: readonly MeasuredPage[]): string[] {
   return pages
     .filter((page) => page.unknown.length > 0)
     .map((page) => `${page.route}: formato del bundle non riconosciuto — ${page.unknown.join(', ')} non è in ${ASSETS}`)
-}
-
-function overBudgetFailures(pages: readonly MeasuredPage[]): string[] {
-  return pages
-    .filter((page) => page.gzip > page.budget.maxGzip)
-    .map((page) => {
-      const over = page.gzip - page.budget.maxGzip
-      return `${page.route}: ${gz(page.gzip)} > ${gz(page.budget.maxGzip)} (+${gz(over)})`
-    })
-}
-
-function printPages(pages: readonly MeasuredPage[], width: number): void {
-  console.log('\nBudget di bundle — JS del client per rotta (gzip, chiusura statica)\n')
-  console.log(
-    `${'ROTTA'.padEnd(width)}   ${'STATICO'.padStart(9)}   ${'BUDGET'.padStart(9)}   ${'DIFFERITO'.padStart(9)}`,
-  )
-  for (const page of pages) {
-    const deferred = page.deferredGzip > 0 ? gz(page.deferredGzip) : '—'
-    const line = `${page.route.padEnd(width)}   ${gz(page.gzip).padStart(9)}   ${gz(page.budget.maxGzip).padStart(9)}   ${deferred.padStart(9)}`
-    console.log(page.gzip > page.budget.maxGzip ? `${line}  ✗` : line)
-  }
-  console.log(
-    '\nDIFFERITO = raggiungibile solo da `await import()` (caricato dopo il primo paint, dietro una guardia a runtime).',
-  )
 }
 
 function printCss({ groups }: CssMeasure, cssMaxGzip: number, width: number): void {
