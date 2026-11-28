@@ -63,3 +63,61 @@ describe('una pagina sotto una base, con la query della skew protection', () => 
     expect(said).toMatch(/^ {2}main\.css .+ 1 rotta$/m)
   })
 })
+
+const INLINE = 'document.querySelectorAll("[data-track]").forEach((el) => el.addEventListener("click", track))'
+const INLINE_WEIGHT_PATTERN = `${(gzipSync(INLINE).length / 1024).toFixed(1)} KB`.replace('.', '\\.')
+const TIGHT = (maxGzip: number) =>
+  `export default { bundle: { budgets: [{ label: "stretto", matches: () => true, maxGzip: ${maxGzip} }] } }\n`
+
+describe('uno script di modulo che Astro scrive nell’HTML', () => {
+  it('in una pagina statica pesa sulla rotta, e il rapporto lo mostra', async () => {
+    const files = {
+      'officina.config.mjs': TIGHT(gzipSync(SCRIPT).length),
+      'src/pages/index.astro': '<h1>Casa</h1>\n',
+      'dist/client/_astro/page.js': SCRIPT,
+      'dist/client/index.html': `<script type="module" src="/_astro/page.js"></script><script type="module">${INLINE}</script>`,
+    }
+    const { exitCode, said } = await run(project(files))
+
+    expect(exitCode).toBe(1)
+    expect(said).toMatch(new RegExp(`^/ .+ ${INLINE_WEIGHT_PATTERN} +— +✗$`, 'm'))
+    expect(said).toContain('INLINE = script di modulo')
+  })
+
+  it('in una rotta SSR pesa quando un chunk server della pagina lo nomina', async () => {
+    const specifier = 'src/components/tracking.astro?astro&type=script&index=0&lang.ts'
+    const manifest = {
+      routes: [
+        {
+          scripts: [],
+          styles: [],
+          routeData: {
+            type: 'page',
+            origin: 'project',
+            prerender: false,
+            route: '/',
+            component: 'src/pages/index.astro',
+          },
+        },
+      ],
+      inlinedScripts: [[specifier, INLINE]],
+    }
+    const functions = '.vercel/output/_functions'
+    const { exitCode, said } = await run(
+      project({
+        'officina.config.mjs': TIGHT(gzipSync(INLINE).length - 1),
+        'src/pages/index.astro': '<h1>Casa</h1>\n',
+        'dist/client/_astro/.keep': '',
+        [`${functions}/entry.mjs`]: [
+          'var _page0 = () => import("./chunks/home.mjs");',
+          'const pageMap = new Map([["src/pages/index.astro", _page0]]);',
+          `var _manifest = deserializeManifest(${JSON.stringify(manifest)});`,
+        ].join('\n'),
+        [`${functions}/chunks/home.mjs`]: `renderScript("${specifier}")\n`,
+      }),
+    )
+
+    expect(exitCode).toBe(1)
+    expect(said).toMatch(new RegExp(`^/ +${INLINE_WEIGHT_PATTERN} .+ ${INLINE_WEIGHT_PATTERN} +— +✗$`, 'm'))
+  })
+})
