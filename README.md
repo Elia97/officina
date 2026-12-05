@@ -341,6 +341,15 @@ Con `features.database` o `features.auth` accese c'è una sezione in più, «dat
 
 **Dalla 0.20, nei progetti esistenti.** La PR di Dependabot che porta la 0.20 è rossa finché `ci.yml` non dà `pull-requests: read`. Nella stessa PR, o subito dopo: aggiungere il permesso, togliere `.github/workflows/pr-title.yml`, mettere sul job di fallow `if: ${{ !startsWith(github.head_ref, 'release-please--') }}` e portare a `monthly` le voci di `.github/dependabot.yml` fuori dal gruppo. `doctor` nomina ciascuna delle quattro.
 
+Il quinto passo `doctor` non lo vede, perché sta nel ruleset di `main` e non nei file. Nei progetti nati prima di Elia97/vetrina#256 il ruleset chiede due controlli, `ci` e «Validate PR title»: senza `pr-title.yml` il secondo non lo riporta più nessun workflow, e ogni PR resta ferma su «Expected — Waiting for status», a cominciare da quella della migrazione. Prima di unirla, dalla radice del progetto, si toglie «Validate PR title» e resta `ci`:
+
+```sh
+id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq '[.[] | select(.name == "main") | .id] | first')
+gh api "repos/{owner}/{repo}/rulesets/$id" \
+  --jq '{rules: [.rules[] | if .type == "required_status_checks" then .parameters.required_status_checks |= map(select(.context != "Validate PR title")) else . end]}' \
+  | gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input -
+```
+
 **Dalla 0.21, nei progetti esistenti.** Il percorso del gate vuole `statuses: read` nei `permissions` del job `ci` e, nei progetti con `migrate`, lo script `test:integration` con i soli test sul database. Senza l'uno o l'altro la CI resta com'era, e la ragione sta nel log del passo «Percorso della corsa».
 
 **Un requisito nuovo nasce come avviso.** Quando `doctor` impara a chiedere una cosa nuova, la mancanza è un `warning` nella versione che la introduce e diventa un `error` dalla successiva. `doctor` gira dentro `pnpm run ci` senza `--strict`, quindi la PR di Dependabot che porta la versione nuova passa, e il progetto ha una versione di tempo per adeguarsi. L'avviso serve a far passare quella PR, e dove non può passare comunque il requisito nasce come errore: con il filtro `Elia97/officina/*` l'aggiornamento arriva diviso in due PR, e nessuna delle due passa il controllo sulla stessa versione.
