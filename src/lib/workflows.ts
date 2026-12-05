@@ -77,7 +77,7 @@ function parsed(source: string): { workflow: unknown } | { error: string } {
   }
 }
 
-function jobsOf(source: string): [string, Record<string, unknown>][] | string {
+export function jobsOf(source: string): [string, Record<string, unknown>][] | string {
   const result = parsed(source)
   if ('error' in result) return result.error
   const { workflow } = result

@@ -9,6 +9,7 @@ printf '%s\\n' "$*" >> "$FAKE_GH_LOG"
 case "$2" in
   */git/commits/*) echo "\${FAKE_GH_TREE:-}" ;;
   */status) echo "\${FAKE_GH_STATUS:-}" ;;
+  */rules/branches/*) echo "\${FAKE_GH_RULES:-}" ;;
 esac
 [ -z "\${FAKE_GH_STDERR:-}" ] || echo "$FAKE_GH_STDERR" >&2
 exit "\${FAKE_GH_EXIT:-0}"

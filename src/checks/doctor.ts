@@ -29,6 +29,7 @@ import { databaseAuthGaps } from '../lib/database-auth.ts'
 import { dependabotGaps } from '../lib/dependabot.ts'
 import { trackedAndUntracked } from '../lib/git.ts'
 import { pullRequestGaps } from '../lib/pr-workflows.ts'
+import { readRequiredChecks, requiredCheckGaps } from '../lib/required-checks.ts'
 import { expectedRoutes, missingRepresentatives, readPageFiles, unknownDisabled } from '../lib/routes.ts'
 import { toolingGaps } from '../lib/tooling.ts'
 import { packageVersion } from '../lib/versions.ts'
@@ -101,6 +102,24 @@ function configSection(root: string, config: OfficinaConfig | Error | undefined)
   return { title: 'officina.config.ts', gaps: configGaps(config, gaps), notes }
 }
 
+function workflowSection(files: ProjectFiles, version: string): Section {
+  const required = readRequiredChecks()
+  return {
+    title: 'workflow di GitHub e Dependabot',
+    gaps: [
+      ...workflowGaps(files, version),
+      ...ciTimeoutGaps(files),
+      ...pullRequestGaps(files),
+      ...dependabotGaps(files),
+      ...('contexts' in required ? requiredCheckGaps(files, required.contexts) : []),
+    ],
+    notes:
+      'error' in required
+        ? [`ruleset di \`main\` non letto, i controlli che chiede non si confrontano: ${required.error}`]
+        : [],
+  }
+}
+
 const DATABASE_AUTH = 'database e autenticazione'
 
 function databaseAuthSections(files: ProjectFiles, config: OfficinaConfig, manifest: Manifest): Section[] {
@@ -126,15 +145,7 @@ export async function main(): Promise<number> {
     },
     { title: 'residui di ciò che è uscito dal repository', gaps: leftoverGaps(files) },
     { title: 'preset di configurazione', gaps: presetGaps(files) },
-    {
-      title: 'workflow di GitHub e Dependabot',
-      gaps: [
-        ...workflowGaps(files, version),
-        ...ciTimeoutGaps(files),
-        ...pullRequestGaps(files),
-        ...dependabotGaps(files),
-      ],
-    },
+    workflowSection(files, version),
     configSection(root, config),
     ...databaseAuthSections(files, usable(config), manifest),
   ]
