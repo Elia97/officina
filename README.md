@@ -376,14 +376,19 @@ I sorgenti sono TypeScript, ma il pacchetto pubblica JavaScript: Node toglie i t
 **Poi una release a settimana**, salvo una rottura che ferma un progetto. Il passaggio si decide, non scatta da solo. Le correzioni si accumuleranno su `main` per uscire insieme: ogni release è un aggiornamento da portare in ogni progetto e nel template, e il gruppo `officina` di Dependabot lo propone una volta a settimana. Rilasciare più spesso non lo fa arrivare prima, moltiplica soltanto le PR da seguire.
 
 ```sh
+git switch -c chore/release-X.Y.Z
 npm pkg set version=X.Y.Z
 git diff                                  # una riga sola: "version" in package.json
 git commit -am "chore(release): X.Y.Z"
-git tag -a vX.Y.Z -m "vX.Y.Z"
-git push --follow-tags
+git push -u origin chore/release-X.Y.Z
+gh pr create --title "chore(release): X.Y.Z" --body ""
+gh pr checks --watch                      # la CI verde, che il ruleset di main chiede
+gh pr merge --squash --delete-branch && git switch main && git pull
+git tag -a vX.Y.Z -m "vX.Y.Z"             # sul commit unito, non su quello del branch
+git push origin vX.Y.Z
 ```
 
-Il tag va creato **annotato**: `--follow-tags` spinge soltanto i tag annotati, e un tag leggero resta in locale senza nessun errore, quindi il rilascio non parte. È successo con la 0.6.0.
+Anche la versione passa da una PR: il ruleset di `main` rifiuta il push diretto, e il tag va sul commit che lo squash ha scritto su `main`, l'unico che `main` contiene. Il tag va creato **annotato**: la verifica qui sotto cerca `vX.Y.Z^{}`, che un tag leggero non ha, e `git describe` senza `--tags` non lo vede. Con la 0.6.0 un tag leggero è rimasto in locale e il rilascio non è partito.
 
 Il resto lo fa `.github/workflows/release.yml`, sul push di un tag `v*`: controlla che il tag corrisponda a `version`, rilancia il gate, la build e il test del tarball, pubblica su npm con trusted publishing (OIDC) e provenance, e crea la release su GitHub con le note generate. Niente `pnpm publish` dal terminale: quello che finisce su npm esce da un tag, e da nient'altro.
 
@@ -391,7 +396,7 @@ Il rilascio è fatto quando lo confermano tre cose: `git ls-remote --tags origin
 
 Le action si richiamano per tag, quindi **una versione senza tag non è adottabile**: `doctor` chiede ai progetti la stessa versione del pacchetto installato, e un tag che non esiste non si può scrivere in un workflow.
 
-Una volta sola, a mano: su npmjs.com il trusted publisher per `Elia97/officina` e `release.yml`; su GitHub un ruleset sui tag `v*` che ne vieta modifica e cancellazione.
+Una volta sola, a mano: su npmjs.com il trusted publisher per `Elia97/officina` e `release.yml`; su GitHub un ruleset sui tag `v*` che ne vieta modifica e cancellazione, e un ruleset `main` sul branch di default, senza eccezioni, che vieta il push forzato e la cancellazione e chiede una PR, unita solo con lo squash, e il controllo «Gate, build e pacchetto impacchettato» verde. Il controllo è legato a GitHub Actions (`integration_id` 15368): uno stato con lo stesso nome scritto da altri, come quello di `signoff`, non lo soddisfa. Il ruleset lo chiede con il `name:` del job in `ci.yml`, quindi rinominare il job ferma ogni PR su «Expected — Waiting for status» finché il ruleset non lo segue.
 
 ## Generatori
 
