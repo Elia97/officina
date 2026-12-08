@@ -62,7 +62,7 @@ export function linkTarget(href: string, page: URL): LinkTarget {
   if (value === '' || value === '#') return { kind: 'placeholder' }
   if (value.startsWith('#')) return { kind: 'anchor' }
   if (SCHEME.test(value) && !WEB.test(value)) return { kind: 'scheme' }
-  if (!URL.canParse(value, page)) return { kind: 'internal', path: value }
+  if (!URL.canParse(value, page.href)) return { kind: 'internal', path: value }
   const url = new URL(value, page)
   return url.origin === page.origin ? { kind: 'internal', path: decoded(url.pathname) } : { kind: 'external' }
 }
