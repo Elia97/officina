@@ -49,8 +49,8 @@ jobs:
 
       - run: pnpm run test:pack
 
-      # Trusted publishing vuole npm ≥ 11.5.1, che è più recente di quello che porta Node 24.
-      - run: npm install -g npm@latest
+      # Trusted publishing vuole npm ≥ 11.5.1, più recente di quello delle prime Node 24.
+      - run: npm install -g npm@11.21.3
 
       # Nessun token: npm scambia l'OIDC del workflow, e da lì esce anche la provenance.
       - run: npm publish --provenance --access public
