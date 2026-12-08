@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   gate:
+    # Il ruleset `main` su GitHub richiede questo nome come controllo (README § Pubblicare).
     name: Gate, build e pacchetto impacchettato
     runs-on: ubuntu-latest
     steps:
