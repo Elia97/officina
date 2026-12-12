@@ -1,35 +1,12 @@
-import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 
-const PRESET = fileURLToPath(new URL('../../presets/biome.base.json', import.meta.url))
-const BIOME = fileURLToPath(new URL('../../node_modules/.bin/biome', import.meta.url))
+import { biomeCi, biomeProject, presetPath, removeBiomeProjects } from './test-helpers/biome-project.ts'
 
-const roots: string[] = []
+const PRESET = presetPath('biome.base.json')
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
-})
+afterEach(removeBiomeProjects)
 
-function project(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), 'officina-biome-'))
-  roots.push(root)
-  spawnSync('git', ['init', '-q'], { cwd: root })
-  writeFileSync(join(root, 'biome.json'), `{ "extends": ["${PRESET}"] }\n`)
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true })
-    writeFileSync(join(root, path), content)
-  }
-  return root
-}
-
-const biomeCi = (cwd: string) => {
-  const { status, stdout, stderr } = spawnSync(BIOME, ['ci', '--colors=off', '.'], { cwd, encoding: 'utf8' })
-  return { status, output: `${stdout}${stderr}` }
-}
+const project = (files: Record<string, string>) => biomeProject(PRESET, files)
 
 const GENERATED = {
   'drizzle/meta/_journal.json': '{\n  "version": "7"\n}',

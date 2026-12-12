@@ -28,7 +28,8 @@ for entry in \
   package/dist/icons.js \
   package/dist/sh/lhci-local.sh \
   package/presets/lefthook.yml \
-  package/presets/biome.base.json; do
+  package/presets/biome.base.json \
+  package/presets/biome.monorepo.json; do
   grep -qx "${entry}" <<< "${ENTRIES}" || fail "manca dal tarball: ${entry#package/}"
 done
 grep -q '^package/dist/gen/templates/' <<< "${ENTRIES}" || fail "manca dal tarball: dist/gen/templates/"
@@ -97,6 +98,11 @@ echo "→ @elia97/officina/biome si risolve con Biome installato"
 printf '{\n  "extends": ["@elia97/officina/biome"]\n}\n' > biome.json
 printf 'export const a = 1\n' > prova-biome.ts
 ./node_modules/.bin/biome check prova-biome.ts > /dev/null || fail 'Biome non ha risolto il preset del pacchetto'
+
+echo "→ @elia97/officina/biome-monorepo si risolve, con il preset di base che estende"
+printf '{\n  "extends": ["@elia97/officina/biome-monorepo"]\n}\n' > biome.json
+printf "import { b } from 'hono'\n\nimport { m } from '#modules/orders'\nimport { a } from '@/lib/a'\n\nexport const c = [a, b, m]\n" > prova-biome.ts
+./node_modules/.bin/biome check prova-biome.ts > /dev/null || fail 'Biome non ha risolto il preset del monorepo, o il preset di base che estende'
 
 echo
 echo "✓ il pacchetto impacchettato regge: binario, sottopercorsi, preset, template ed engines."
