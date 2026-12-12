@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { useFixtureProject } from '../test-fixture.ts'
-import { findingsFor, headings, isScanned, normalizeTitle, resolveTarget } from './check-routes.ts'
+import { findingsFor, headings, isScanned, normalizeTitle } from './check-routes.ts'
+import { resolveTarget } from './route-targets.ts'
 
 useFixtureProject()
 

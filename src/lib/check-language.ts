@@ -1,6 +1,7 @@
 import type { Hit } from './cli.ts'
 import { commentBlocks, type Line, styleOf } from './comment-syntax.ts'
 import { ENGLISH, ITALIAN } from './language-words.ts'
+import { locate } from './workspace.ts'
 
 const CODE =
   /^(?:(?:src|scripts|test|\.claude\/hooks|\.github)\/.*|[^/]+)\.(?:ts|tsx|astro|mjs|cjs|js|css|ya?ml|jsonc)$/
@@ -29,9 +30,10 @@ const NOISE: RegExp[] = [
   /@[\w-]+/g,
 ]
 
-export function isScanned(path: string): boolean {
-  if (LOCALIZED.test(path)) return false
-  return CODE.test(path) || DOCS.test(path)
+export function isScanned(path: string, packages: readonly string[] = []): boolean {
+  const { local } = locate(path, packages)
+  if (LOCALIZED.test(local)) return false
+  return CODE.test(local) || DOCS.test(local)
 }
 
 function clean(prose: string): string {
@@ -69,7 +71,7 @@ const toLines = (source: string): Line[] => source.split('\n').map((text, i) => 
 
 /** In un sorgente la prosa sta solo nei commenti: il codice è inglese per costruzione. */
 export function findingsFor(path: string, source: string): Hit[] {
-  if (!CODE.test(path)) {
+  if (path.endsWith('.md')) {
     const counts = tally(source)
     return classify(counts) === 'english' ? [{ line: 1, message: describe(counts, source) }] : []
   }

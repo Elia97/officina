@@ -4,12 +4,14 @@ import process from 'node:process'
 
 import { findingsFor, isScanned } from '../lib/check-language.ts'
 import { cliOptions, exitCode, type Finding, printFindings, scopedPaths } from '../lib/cli.ts'
+import { workspaceNote, workspacePackages } from '../lib/workspace.ts'
 
 // Esporta main ed esegue solo se lanciato direttamente: la coverage non segue i sottoprocessi,
 // quindi un gate provato con `node scripts/...` risulterebbe non testato.
 export function main(args?: string[]): number {
   const options = cliOptions(args)
-  const paths = scopedPaths(options, isScanned)
+  const packages = workspacePackages(process.cwd())
+  const paths = scopedPaths(options, (path) => isScanned(path, packages))
 
   const findings: Finding[] = []
   for (const path of paths) {
@@ -23,7 +25,7 @@ export function main(args?: string[]): number {
   }
 
   const scope = options.diff ? ' (solo file toccati dal branch)' : ''
-  console.log(`\ncheck:language — ${paths.length} file con prosa${scope}\n`)
+  console.log(`\ncheck:language — ${paths.length} file con prosa${workspaceNote(packages)}${scope}\n`)
 
   printFindings(findings, options.format)
 

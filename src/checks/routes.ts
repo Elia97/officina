@@ -4,20 +4,22 @@ import process from 'node:process'
 
 import { findingsFor, isScanned } from '../lib/check-routes.ts'
 import { cliOptions, exitCode, type Finding, printFindings, scopedPaths } from '../lib/cli.ts'
+import { workspaceNote, workspacePackages } from '../lib/workspace.ts'
 
 // Esporta main ed esegue solo se lanciato direttamente: la copertura non segue i sottoprocessi,
 // quindi un gate provato con `node scripts/...` risulterebbe non testato.
 export function main(args?: string[]): number {
   const options = cliOptions(args)
-  const paths = scopedPaths(options, isScanned)
+  const packages = workspacePackages(process.cwd())
+  const paths = scopedPaths(options, (path) => isScanned(path, packages))
 
   const findings: Finding[] = []
   for (const path of paths)
-    for (const f of findingsFor(path, readFileSync(path, 'utf8')))
+    for (const f of findingsFor(path, readFileSync(path, 'utf8'), packages))
       findings.push({ path, line: f.line, message: f.message, severity: 'error' })
 
   const scope = options.diff ? ' (solo file toccati dal branch)' : ''
-  console.log(`\ncheck:routes — ${paths.length} documenti${scope}\n`)
+  console.log(`\ncheck:routes — ${paths.length} documenti${workspaceNote(packages)}${scope}\n`)
 
   printFindings(findings, options.format)
 

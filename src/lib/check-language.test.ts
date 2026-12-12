@@ -17,6 +17,21 @@ describe('isScanned', () => {
   ])('%s → %s', (path, expected) => {
     expect(isScanned(path)).toBe(expected)
   })
+
+  it.each([
+    ['apps/api/src/modules/orders/index.ts', true],
+    ['apps/api/drizzle.config.ts', true],
+    ['apps/web/src/pages/index.astro', true],
+    ['apps/web/src/i18n/strings/en/common.ts', false],
+    ['apps/web/src/content/news/en/articolo.md', false],
+    ['apps/web/docs/sources/brief.md', false],
+    ['packages/ui/README.md', true],
+    ['packages/ui/CHANGELOG.md', false],
+    ['apps/api/dist/index.js', false],
+    ['docs/ARCHITECTURE.md', true],
+  ])('in un monorepo, %s → %s', (path, expected) => {
+    expect(isScanned(path, ['apps/api', 'apps/web', 'packages/ui'])).toBe(expected)
+  })
 })
 
 describe('tally', () => {
@@ -77,6 +92,11 @@ describe('findingsFor', () => {
   it('segnala il singolo commento inglese con la sua riga', () => {
     const src = 'const a = 1\n// Ensure the cache is warm before the first request hits the handler\nconst b = 2'
     expect(findingsFor('src/a.ts', src).map((f) => f.line)).toEqual([2])
+  })
+
+  it('legge come codice un sorgente dentro un pacchetto, non come un documento da giudicare per intero', () => {
+    const src = 'const a = 1\n// Ensure the cache is warm before the first request hits the handler\nconst b = 2'
+    expect(findingsFor('apps/api/src/a.ts', src).map((f) => f.line)).toEqual([2])
   })
 
   it('segnala ogni commento breve alla sua riga', () => {
