@@ -11,7 +11,7 @@ inputs:
     required: false
     default: ''
   database-url:
-    description: "L'indirizzo del database della corsa: il branch Neon che il workflow del progetto crea per la corsa"
+    description: "L'indirizzo del database della corsa: il branch Neon che il workflow del progetto crea per la corsa, o in un monorepo il Postgres del job"
     required: false
     default: ''
 
@@ -75,6 +75,18 @@ runs:
           exit 1
         fi
 
+    # La definizione di src/lib/workspace.ts, che da qui non si importa: il checkout dell'action non ha node_modules.
+    - name: Monorepo
+      id: workspace
+      if: ${{ steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
+      shell: bash
+      run: |
+        projects=$(pnpm ls -r --depth -1 --parseable | wc -l)
+        if [ "$projects" -gt 1 ]; then
+          echo "monorepo=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::monorepo con $((projects - 1)) pacchetti: si saltano astro sync dalla radice, i canary di check secrets, perf:bundle, check:links e check:secrets, che arrivano con il deploy del monorepo"
+        fi
+
     - name: Controlli dei documenti
       if: ${{ steps.scope.outputs.docs-only == 'true' }}
       shell: bash
@@ -85,7 +97,7 @@ runs:
         pnpm run doctor
 
     - name: Tipi generati di Astro
-      if: ${{ steps.scope.outputs.gate != 'true' && steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
+      if: ${{ steps.workspace.outputs.monorepo != 'true' && steps.scope.outputs.gate != 'true' && steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
       run: |
         pnpm exec astro sync || echo "::warning::astro sync non è riuscito: si prosegue senza i tipi generati"
       shell: bash
@@ -127,7 +139,7 @@ runs:
         unset OFFICINA_TEST_DATABASE_URL
         pnpm run ci
 
-    - if: ${{ steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
+    - if: ${{ steps.workspace.outputs.monorepo != 'true' && steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
       run: pnpm exec officina check secrets --canaries >> "$GITHUB_ENV"
       shell: bash
 
@@ -143,16 +155,16 @@ runs:
         pnpm run build
 
     # Legge dist/client, quindi deve seguire la build.
-    - if: ${{ steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
+    - if: ${{ steps.workspace.outputs.monorepo != 'true' && steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
       run: pnpm run perf:bundle
       shell: bash
 
-    - if: ${{ steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
+    - if: ${{ steps.workspace.outputs.monorepo != 'true' && steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
       run: pnpm run check:links
       shell: bash
 
     - name: pnpm run check:secrets
-      if: ${{ steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
+      if: ${{ steps.workspace.outputs.monorepo != 'true' && steps.scope.outputs.docs-only != 'true' && steps.scope.outputs.release-only != 'true' }}
       shell: bash
       env:
         OFFICINA_TEST_DATABASE_URL: ${{ inputs.database-url }}

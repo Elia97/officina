@@ -19,7 +19,14 @@ runs:
     - run: pnpm install --frozen-lockfile
       shell: bash
 
+    - name: Monorepo
+      id: workspace
+      shell: bash
+      run: |
+        [ "$(pnpm ls -r --depth -1 --parseable | wc -l)" -gt 1 ] && echo "monorepo=true" >> "$GITHUB_OUTPUT" || true
+
     - name: Tipi generati di Astro
+      if: ${{ steps.workspace.outputs.monorepo != 'true' }}
       run: |
         pnpm exec astro sync || echo "::warning::astro sync non è riuscito: si prosegue senza i tipi generati"
       shell: bash

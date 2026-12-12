@@ -165,7 +165,7 @@ I passi dei workflow stanno in `actions/` di questo repository, come composite a
 
 | Action | Passi | Cosa resta nel workflow del progetto |
 |---|---|---|
-| `actions/ci` | checkout, node, il percorso della corsa, install, sulle PR il titolo, `astro sync`, con `migrate` le migrazioni del database della corsa, `pnpm run ci`, i canary di `check secrets`, build, `perf:bundle`, `check:links`, `check:secrets`; con `e2e: 'true'` anche Playwright; se la PR o il push toccano solo documenti, dopo l'install soltanto il titolo, `check:language`, `check:routes`, `check:roadmap` e `doctor`; sulla PR di release di release-please, né install né altro; se il commit ha lo stato `gate` verde con il tree del checkout, niente `astro sync` né `pnpm run ci`, e con `migrate` `pnpm run test:integration` | trigger, permessi con `pull-requests: read` e `statuses: read`, il job `ci` con il suo `timeout-minutes`; con un database, il branch Neon della corsa, creato e cancellato intorno all'action, e lo script delle migrazioni e il suo indirizzo passati in `with:` |
+| `actions/ci` | checkout, node, il percorso della corsa, install, sulle PR il titolo, `astro sync`, con `migrate` le migrazioni del database della corsa, `pnpm run ci`, i canary di `check secrets`, build, `perf:bundle`, `check:links`, `check:secrets`; con `e2e: 'true'` anche Playwright; se la PR o il push toccano solo documenti, dopo l'install soltanto il titolo, `check:language`, `check:routes`, `check:roadmap` e `doctor`; sulla PR di release di release-please, né install né altro; in un monorepo, senza `astro sync`, i canary, `perf:bundle`, `check:links` e `check:secrets`; se il commit ha lo stato `gate` verde con il tree del checkout, niente `astro sync` né `pnpm run ci`, e con `migrate` `pnpm run test:integration` | trigger, permessi con `pull-requests: read` e `statuses: read`, il job `ci` con il suo `timeout-minutes`; con un database, il branch Neon della corsa, creato e cancellato intorno all'action, e lo script delle migrazioni e il suo indirizzo passati in `with:` |
 | `actions/review` | `astro sync`, poi `fallow review` sul diff contro il merge-base | il job informativo, con un `if:` che lo salta sulla PR di release |
 | `actions/deploy` | risoluzione del tag, stessa versione di officina, `check:placeholders`, `vercel pull`, con `migrate` le migrazioni, `build`, controllo della build, `deploy`, smoke con l'indirizzo del sito da `vercel pull`; espone `url` | trigger, `environment`, i tre segreti Vercel passati in `with:`, il job che controlla se i segreti ci sono; con un database, lo script delle migrazioni e il segreto `PRODUCTION_DATABASE_URL` passati in `with:` |
 | `actions/lighthouse` | build equivalente alla produzione e `pnpm run lhci` | trigger, etichetta, `continue-on-error` |
@@ -260,6 +260,46 @@ jobs:
 Il genitore, `test` nell'esempio, è il branch di test di prima. Si svuota una volta con `DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS drizzle CASCADE;`, e da lì nessuno lo migra. Il primo passo legge la chiave dal proprio `env`, non da quello del job, dove la vedrebbero anche le dipendenze. `expires_at` cancella il branch anche quando il passo finale non arriva. La chiave dell'API di Neon crea e cancella i branch del progetto, quindi va limitata al progetto dove Neon lo permette, e non va data a Dependabot, che la passerebbe al codice di ogni aggiornamento. `doctor` fallisce quando `ci.yml` passa ancora un branch condiviso, `TEST_DATABASE_URL`.
 
 Prima di `pnpm run ci` l'action lancia `officina migrate --script <migrate>`, che legge `database.migrationUrlKey` da `officina.config.ts` e dà l'indirizzo allo script sotto quella chiave, e solo sotto quella. `pnpm run ci` lo riceve come `TEST_DATABASE_URL`, per i test di integrazione. La build e `check:secrets` lo ricevono come `DATABASE_URL`, al posto del canary: una pagina prerenderizzata dal database lo legge davvero, e `check secrets` cerca il valore che la build ha ricevuto. Gli altri passi non lo vedono, e senza `database-url` i comandi ricevono l'ambiente del job com'è. Le PR di Dependabot e quelle da un fork non ricevono `NEON_API_KEY`: il branch non nasce, `database-url` arriva vuoto, e con `migrate` l'action non migra, lo dice con un `::notice::` e prosegue. I test di integrazione si saltano da soli, e la build riceve il canary, quindi una pagina prerenderizzata dal database non ha un database da leggere, e la build si ferma.
+
+**In un monorepo** `actions/ci` lo riconosce dopo l'install, come i controlli dei sorgenti: con `pnpm ls -r`, i pacchetti sono le cartelle con un `package.json` che i glob di `packages:` trovano. Lì fa l'install, il titolo della PR, le migrazioni, `pnpm run ci`, `pnpm run build` e, con `e2e: 'true'`, gli scenari; salta `astro sync` dalla radice, i canary di `check secrets`, `perf:bundle`, `check:links` e `check:secrets`, che guardano un'app Astro alla radice e arriveranno con il deploy del monorepo, e un `::notice::` nel log lo dice. I percorsi dei documenti, della release e del gate restano gli stessi. `actions/review` nel monorepo salta `astro sync`.
+
+Il database della corsa, in un monorepo, è Postgres come service container del job, accanto agli altri servizi che i test usano. Ogni job ha il suo container, quindi due corse in parallelo non si vedono e non serve un branch da creare e cancellare. L'indirizzo è scritto nel workflow e non è un segreto, e arriva anche alle PR di Dependabot e a quelle da un fork, che con Neon restavano senza database. `db:migrate` della radice passa allo script del pacchetto che tiene lo schema, e `officina migrate` gli dà l'indirizzo sotto `database.migrationUrlKey`, `DATABASE_URL_UNPOOLED` se il progetto non dice altro: il `drizzle.config.ts` del pacchetto lo legge da lì.
+
+```yaml
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: Elia97/officina/actions/ci@vX.Y.Z
+        with:
+          migrate: db:migrate
+          database-url: postgres://ci:ci@localhost:5432/ci
+```
+
+```json
+{
+  "scripts": {
+    "db:migrate": "pnpm --filter @<progetto>/api db:migrate"
+  }
+}
+```
+
+Il controllo di salute fa partire i passi solo quando Postgres accetta connessioni: senza, le migrazioni possono arrivare prima del database e fallire.
 
 **Le migrazioni al deploy.** Con un database, anche `actions/deploy` riceve lo script delle migrazioni, con l'indirizzo di produzione:
 
