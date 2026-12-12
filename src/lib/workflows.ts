@@ -11,9 +11,11 @@ const liveLines = (source: string): string[] => source.split(/\r?\n/).filter(isL
 export const mentions = (source: string | undefined, needle: string): boolean =>
   source !== undefined && liveLines(source).some((line) => line.includes(needle))
 
+const CI_WORKFLOW = '.github/workflows/ci.yml'
+
 const ACTIONS: readonly { workflow: string; action: string }[] = [
-  { workflow: '.github/workflows/ci.yml', action: 'ci' },
-  { workflow: '.github/workflows/ci.yml', action: 'review' },
+  { workflow: CI_WORKFLOW, action: 'ci' },
+  { workflow: CI_WORKFLOW, action: 'review' },
   { workflow: '.github/workflows/deploy.yml', action: 'deploy' },
   { workflow: '.github/workflows/lighthouse.yml', action: 'lighthouse' },
 ]
@@ -56,8 +58,9 @@ function actionGap(source: string | undefined, action: string, version: string):
 }
 
 /** Le action del progetto devono stare alla stessa versione del pacchetto installato. */
-export function workflowGaps({ read }: ProjectFiles, version: string): ContractGap[] {
-  return ACTIONS.flatMap(({ workflow, action }) => {
+export function workflowGaps({ read }: ProjectFiles, version: string, monorepo = false): ContractGap[] {
+  const expected = monorepo ? ACTIONS.filter(({ workflow }) => workflow === CI_WORKFLOW) : ACTIONS
+  return expected.flatMap(({ workflow, action }) => {
     const message = actionGap(read(workflow), action, version)
     return message === undefined ? [] : [{ path: workflow, message }]
   })
@@ -95,8 +98,6 @@ function stepsUsing(source: string, action: string): Record<string, unknown>[] |
   if (typeof jobs === 'string') return jobs
   return jobs.flatMap(([, job]) => stepsOf(job)).filter((step) => usesAction(step, action))
 }
-
-const CI_WORKFLOW = '.github/workflows/ci.yml'
 
 const hasTimeout = (job: Record<string, unknown>): boolean =>
   job['timeout-minutes'] !== undefined && job['timeout-minutes'] !== null

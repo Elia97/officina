@@ -12,6 +12,8 @@ import {
   imagesSetting,
   loadConfig,
 } from '../lib/config.ts'
+import { refusedInMonorepo } from '../lib/monorepo.ts'
+import { workspacePackages } from '../lib/workspace.ts'
 import { PROJECT_GENERATORS } from './plopfile.mjs'
 
 // plop risolve i template dalla cartella del plopfile e scrive in `--dest`: il plopfile sta nel
@@ -34,6 +36,7 @@ export const plopEnv = (
 })
 
 export async function main(args: string[] = []): Promise<number> {
+  if (refusedInMonorepo(workspacePackages(process.cwd()))) return 1
   const config = await loadConfig(process.cwd())
   const setting = generatorsSetting(config)
   if (setting === false) {

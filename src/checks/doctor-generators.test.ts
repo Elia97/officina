@@ -62,4 +62,13 @@ describe('doctor e i generatori spenti', () => {
       "· ancoraggi delle pagine a sezioni e dei dizionari — spento da `features.generators: 'project'`",
     )
   })
+
+  it("con 'project' e officina.generators.mjs i punti di aggancio sono a posto", async () => {
+    const root = project("'project'")
+    writeFileSync(join(root, 'officina.generators.mjs'), 'export default function () {}\n')
+
+    const said = await run()
+
+    expect(said).toContain('✓ punti di aggancio dei generatori')
+  })
 })
