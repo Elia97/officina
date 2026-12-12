@@ -1,0 +1,78 @@
+{
+  "extends": ["./biome.base.json"],
+  "files": {
+    "includes": [
+      "**",
+      "!!**/dist",
+      "!!**/public",
+      "!!.claude/worktrees",
+      "!!**/src/assets/**/*.svg",
+      "!!.release-please-manifest.json",
+      "!!**/drizzle",
+      "!!**/routeTree.gen.ts"
+    ]
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["#modules/*/**"],
+                "message": "Un modulo si importa solo dalla sua porta: '#modules/<nome>', mai un file interno."
+              },
+              {
+                "group": ["../../**"],
+                "message": "Due livelli su escono dal modulo: passa da #modules/<nome>."
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "groups": [[":PACKAGE_WITH_PROTOCOL:", ":PACKAGE:"], ":BLANK_LINE:", ":ALIAS:", ":BLANK_LINE:", ":PATH:"]
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/api/src/modules/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["#modules/*/**"],
+                    "message": "Un modulo si importa solo dalla sua porta: '#modules/<nome>', mai un file interno."
+                  },
+                  {
+                    "group": ["../../**"],
+                    "message": "Due livelli su escono dal modulo: passa da #modules/<nome>."
+                  },
+                  {
+                    "group": ["#modules/*"],
+                    "message": "shared è il kernel e non dipende da nessun modulo."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

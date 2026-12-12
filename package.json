@@ -25,7 +25,8 @@
       "types": "./dist/icons.d.ts",
       "default": "./dist/icons.js"
     },
-    "./biome": "./presets/biome.base.json"
+    "./biome": "./presets/biome.base.json",
+    "./biome-monorepo": "./presets/biome.monorepo.json"
   },
   "bin": {
     "officina": "dist/bin.js"

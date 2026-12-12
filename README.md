@@ -155,6 +155,8 @@ extends:
   - node_modules/@elia97/officina/presets/lefthook.yml
 ```
 
+In un monorepo il preset è `@elia97/officina/biome-monorepo`, che estende quello di base e ne tiene lo stile. Lascia fuori i file generati dentro ogni pacchetto, `dist`, `drizzle` e `routeTree.gen.ts`, divide gli import in pacchetti, alias (`#modules/…`, `@/…`) e percorsi, e tiene i confini dei moduli dell'API: un modulo si importa dalla sua porta, `#modules/<nome>`, mai da un file interno né risalendo con `../../`, e `apps/api/src/modules/shared/` non importa nessun modulo. Biome fonde gli oggetti di un `extends` ma sostituisce gli array: un progetto che vuole il gruppo del proprio scope, come `@<progetto>/**` fra i pacchetti e gli alias, riscrive in `biome.json` l'intero `groups`, e lo stesso vale per `files.includes`. Gli `overrides` invece si sommano a quelli del preset. Il preset di lefthook è lo stesso.
+
 `$schema` punta allo schema che il pacchetto di Biome installa, che è sempre quello della CLI. L'URL di biomejs.dev porta invece la versione, che Dependabot non aggiorna quando alza `@biomejs/biome`, e da lì Biome segnala lo scarto a ogni esecuzione: `doctor` lo segnala come errore.
 
 ## Action per i workflow
@@ -416,7 +418,3 @@ Che le props coincidano non lo controlla `doctor`, che guarda solo che il file e
 Un progetto aggiunge i propri generatori con un file `officina.generators.mjs` nella radice, con la firma di un plopfile: `export default function (plop)`. È un'estensione avanzata e non è parte dell'API del pacchetto: è legata alla firma di plop, quindi una major di plop può romperla.
 
 I test dei generatori girano sui punti di aggancio del progetto di prova, copiati da `vetrina`. Che un progetto vero li abbia ancora lo verifica `doctor`, non i test.
-
-## Cosa arriverà
-
-I preset di `monorepo`.
