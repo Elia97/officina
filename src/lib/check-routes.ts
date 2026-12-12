@@ -4,6 +4,8 @@ import { posix } from 'node:path'
 import type { Hit } from './cli.ts'
 import { DRIZZLE_CONFIG } from './database-auth.ts'
 import { blankFences, blankSpans, linkDestinations } from './markdown.ts'
+import { pathReference, resolveTarget } from './route-targets.ts'
+import { locate } from './workspace.ts'
 
 const SCANNED = /\.md$/
 const ROADMAP = 'docs/ROADMAP.md'
@@ -16,7 +18,6 @@ const IGNORED = [
   /^docs\/sources\//,
 ]
 
-const PATH_REFERENCE = /`((?:docs|src|scripts|test|e2e|public|drizzle|\.claude|\.github)\/[A-Za-z0-9._/-]+\.[a-z]+)`/g
 const NAME_REFERENCE = /`([A-Za-z0-9._-]+)`/g
 // La virgola non delimita: i titoli la contengono.
 const SECTION_REFERENCE = /`([A-Za-z0-9._/-]+\.md)`\s*§\s*([^.·|)§]{1,80})/g
@@ -57,9 +58,11 @@ interface Reference {
   target: string
 }
 
-const isIgnored = (path: string) => IGNORED.some((re) => re.test(path))
+const isIgnored = (path: string, packages: readonly string[]) =>
+  IGNORED.some((re) => re.test(locate(path, packages).local))
 
-export const isScanned = (path: string): boolean => SCANNED.test(path) && !isIgnored(path)
+export const isScanned = (path: string, packages: readonly string[] = []): boolean =>
+  SCANNED.test(path) && !isIgnored(path, packages)
 
 export function normalizeTitle(raw: string): string {
   return (
@@ -86,27 +89,26 @@ const resolves = (titles: string[], cited: string) =>
     (title) => cited === title || (cited.startsWith(title) && /^[^\p{L}\p{N}]/u.test(cited.slice(title.length))),
   )
 
-export function resolveTarget(from: string, cited: string): string {
-  if (cited.includes('/')) return cited
-  const candidates = [`${from.slice(0, from.lastIndexOf('/') + 1)}${cited}`, cited, `docs/${cited}`]
-  return candidates.find((candidate) => existsSync(candidate)) ?? cited
-}
-
 const references = (text: string, pattern: RegExp): Reference[] =>
   [...text.matchAll(pattern)]
     .map((match) => ({ index: match.index, target: match[1] }))
     .filter((reference): reference is Reference => reference.target !== undefined)
 
-const pathReferences = (flat: string): Reference[] =>
-  references(flat, PATH_REFERENCE).filter(({ target }) => !target.includes('*'))
+const abbreviated = (target: string) => target.includes('*') || target.split('/').includes('...')
 
-function nameReferences(path: string, flat: string): Reference[] {
-  if (path === ROADMAP || CHANGELOG.test(path) || SITE_CONTENT.test(path)) return []
+const pathReferences = (path: string, flat: string, packages: readonly string[]): Reference[] =>
+  references(flat, pathReference(packages))
+    .filter(({ target }) => !abbreviated(target))
+    .map(({ index, target }) => ({ index, target: resolveTarget(path, target, packages) }))
+
+function nameReferences(path: string, flat: string, packages: readonly string[]): Reference[] {
+  const { local } = locate(path, packages)
+  if (local === ROADMAP || CHANGELOG.test(path) || SITE_CONTENT.test(local)) return []
   const labels = [...flat.matchAll(LINK_TEXT)].map(({ index, 0: text }) => ({ start: index, end: index + text.length }))
   const inLabel = (index: number) => labels.some(({ start, end }) => index > start && index < end)
   return references(flat, NAME_REFERENCE)
     .filter(({ index, target }) => (ROOT_DOCUMENT.test(target) || ROOT_CONFIG.has(target)) && !inLabel(index))
-    .map(({ index, target }) => ({ index, target: resolveTarget(path, target) }))
+    .map(({ index, target }) => ({ index, target: resolveTarget(path, target, packages) }))
 }
 
 const linkTarget = (from: string, destination: string): string | undefined =>
@@ -114,8 +116,8 @@ const linkTarget = (from: string, destination: string): string | undefined =>
     ? undefined
     : posix.normalize(posix.join(posix.dirname(from), destination.replace(/[#?].*$/, '')))
 
-function linkReferences(path: string, code: string): Reference[] {
-  if (SITE_CONTENT.test(path)) return []
+function linkReferences(path: string, code: string, packages: readonly string[]): Reference[] {
+  if (SITE_CONTENT.test(locate(path, packages).local)) return []
   return linkDestinations(code).flatMap(({ index, destination }) => {
     const target = linkTarget(path, destination)
     return target === undefined ? [] : [{ index, target }]
@@ -124,17 +126,25 @@ function linkReferences(path: string, code: string): Reference[] {
 
 const escapes = (target: string) => target === '..' || target.startsWith('../')
 
-const isMissing = (target: string) => !isIgnored(target) && (escapes(target) || !existsSync(target))
+const isMissing = (target: string, packages: readonly string[]) =>
+  !isIgnored(target, packages) && (escapes(target) || !existsSync(target))
 
-function sectionFindings(path: string, flat: string, lineOf: (index: number) => number, missing: Set<string>): Hit[] {
+interface Scan {
+  path: string
+  flat: string
+  lineOf: (index: number) => number
+  packages: readonly string[]
+}
+
+function sectionFindings({ path, flat, lineOf, packages }: Scan, missing: Set<string>): Hit[] {
   const findings: Hit[] = []
   for (const match of flat.matchAll(SECTION_REFERENCE)) {
     const [, file, title] = match
     /* v8 ignore next -- i due gruppi sono obbligatori nella regex, ma noUncheckedIndexedAccess pretende la guardia */
     if (!file || !title) continue
     const line = lineOf(match.index)
-    const target = resolveTarget(path, file)
-    if (isIgnored(target) || missing.has(`${line}:${target}`)) continue
+    const target = resolveTarget(path, file, packages)
+    if (isIgnored(target, packages) || missing.has(`${line}:${target}`)) continue
     if (!existsSync(target)) {
       findings.push({ line, message: `sezione in un file che non esiste: ${target}` })
       continue
@@ -146,7 +156,7 @@ function sectionFindings(path: string, flat: string, lineOf: (index: number) => 
   return findings
 }
 
-export function findingsFor(path: string, source: string): Hit[] {
+export function findingsFor(path: string, source: string, packages: readonly string[] = []): Hit[] {
   const fenced = blankFences(source)
   // Un titolo va a capo come qualunque prosa: si cerca su testo continuo. La sostituzione è uno a
   // uno, quindi gli offset restano quelli del sorgente e la riga si conta da lì.
@@ -154,16 +164,17 @@ export function findingsFor(path: string, source: string): Hit[] {
   const lineOf = (index: number) => source.slice(0, index).split('\n').length
   const missing = new Map<string, { line: number; target: string }>()
   for (const { index, target } of [
-    ...pathReferences(flat),
-    ...nameReferences(path, flat),
-    ...linkReferences(path, blankSpans(fenced)),
+    ...pathReferences(path, flat, packages),
+    ...nameReferences(path, flat, packages),
+    ...linkReferences(path, blankSpans(fenced), packages),
   ]) {
     const line = lineOf(index)
-    if (isMissing(target)) missing.set(`${line}:${target}`, { line, target })
+    if (isMissing(target, packages)) missing.set(`${line}:${target}`, { line, target })
   }
   const paths = [...missing.values()].map(({ line, target }) => ({
     line,
     message: `percorso che non esiste: ${target}`,
   }))
-  return [...paths, ...sectionFindings(path, flat, lineOf, new Set(missing.keys()))].sort((a, b) => a.line - b.line)
+  const sections = sectionFindings({ path, flat, lineOf, packages }, new Set(missing.keys()))
+  return [...paths, ...sections].sort((a, b) => a.line - b.line)
 }
