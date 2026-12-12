@@ -50,15 +50,37 @@ const DEPLOY_INPUTS: ActionInputs = {
   ],
 }
 
-function databaseGaps(files: ProjectFiles, { scripts = {} }: Manifest): ContractGap[] {
-  const gaps: ContractGap[] = SCRIPTS.filter(({ name }) => scripts[name] === undefined).map(({ name, reason }) => ({
+const scriptGaps = ({ scripts = {} }: Manifest): ContractGap[] =>
+  SCRIPTS.filter(({ name }) => scripts[name] === undefined).map(({ name, reason }) => ({
     path: MANIFEST,
     message: `script \`${name}\` assente: ${reason}`,
   }))
-  if (files.read(DRIZZLE_CONFIG) === undefined) {
-    gaps.push({ path: DRIZZLE_CONFIG, message: 'manca: drizzle-kit legge da lì la sua configurazione' })
-  }
-  return [...gaps, ...actionInputGaps(files, CI_INPUTS), ...actionInputGaps(files, DEPLOY_INPUTS)]
+
+const drizzleConfigGaps = (files: ProjectFiles, paths: readonly string[]): ContractGap[] =>
+  paths
+    .filter((path) => files.read(path) === undefined)
+    .map((path) => ({ path, message: 'manca: drizzle-kit legge da lì la sua configurazione' }))
+
+const databaseGaps = (files: ProjectFiles, manifest: Manifest): ContractGap[] => [
+  ...scriptGaps(manifest),
+  ...drizzleConfigGaps(files, [DRIZZLE_CONFIG]),
+  ...actionInputGaps(files, CI_INPUTS),
+  ...actionInputGaps(files, DEPLOY_INPUTS),
+]
+
+export function workspaceDatabaseGaps(
+  files: ProjectFiles,
+  manifest: Manifest,
+  drizzlePackages: readonly string[],
+): ContractGap[] {
+  const configs =
+    drizzlePackages.length === 0
+      ? [{ path: DRIZZLE_CONFIG, message: 'manca: nessun pacchetto del workspace dipende da `drizzle-orm`' }]
+      : drizzleConfigGaps(
+          files,
+          drizzlePackages.map((dir) => `${dir}/${DRIZZLE_CONFIG}`),
+        )
+  return [...scriptGaps(manifest), ...configs, ...actionInputGaps(files, CI_INPUTS)]
 }
 
 function secretGap(key: string, field: EnvField | undefined): string | undefined {

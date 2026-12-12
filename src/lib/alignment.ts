@@ -47,9 +47,12 @@ export const CI_STEPS: readonly string[] = [
 
 const MANIFEST = 'package.json'
 
-export function scriptGaps({ scripts = {} }: Manifest): ContractGap[] {
+export function scriptGaps(
+  { scripts = {} }: Manifest,
+  names: readonly string[] = Object.keys(EXPECTED_SCRIPTS),
+): ContractGap[] {
   const gaps: ContractGap[] = []
-  for (const [name, expected] of Object.entries(EXPECTED_SCRIPTS)) {
+  for (const [name, expected] of Object.entries(EXPECTED_SCRIPTS).filter(([name]) => names.includes(name))) {
     const actual = scripts[name]
     if (actual === undefined)
       gaps.push({ path: MANIFEST, message: `script \`${name}\` assente: atteso \`${expected}\`` })
@@ -95,6 +98,8 @@ const LEFTOVERS: readonly { path: string; reason: string }[] = [
   { path: 'scripts/templates/', reason: FROM_PACKAGE },
   { path: 'scripts/check-comments.mjs', reason: FROM_PACKAGE },
   { path: 'scripts/check-language.mjs', reason: FROM_PACKAGE },
+  { path: 'scripts/check-comments.ts', reason: FROM_PACKAGE },
+  { path: 'scripts/check-language.ts', reason: FROM_PACKAGE },
   { path: 'scripts/bundle-budget.mjs', reason: FROM_PACKAGE },
   { path: 'scripts/smoke-production.mjs', reason: FROM_PACKAGE },
   { path: 'scripts/lighthouse.mjs', reason: FROM_PACKAGE },
@@ -107,6 +112,9 @@ const LEFTOVERS: readonly { path: string; reason: string }[] = [
   { path: 'scripts/lib/routes.ts', reason: FROM_PACKAGE },
   { path: 'scripts/lib/check-comments.ts', reason: FROM_PACKAGE },
   { path: 'scripts/lib/check-language.ts', reason: FROM_PACKAGE },
+  { path: 'scripts/lib/comment-syntax.ts', reason: FROM_PACKAGE },
+  { path: 'scripts/lib/language-words.ts', reason: FROM_PACKAGE },
+  { path: 'scripts/lib/past-tense.ts', reason: FROM_PACKAGE },
   { path: 'scripts/lib/gtm-container.ts', reason: FROM_PACKAGE },
   { path: 'scripts/lib/analytics-coverage.ts', reason: FROM_PACKAGE },
   { path: 'scripts/lib/icons.ts', reason: FROM_PACKAGE },
@@ -138,8 +146,8 @@ function readJson({ read }: Pick<ProjectFiles, 'read'>, path: string): Record<st
   }
 }
 
-export const readManifest = (files: Pick<ProjectFiles, 'read'>): Manifest =>
-  (readJson(files, MANIFEST) ?? {}) as Manifest
+export const readManifest = (files: Pick<ProjectFiles, 'read'>, path = MANIFEST): Manifest =>
+  (readJson(files, path) ?? {}) as Manifest
 
 export function leftoverGaps(files: ProjectFiles): ContractGap[] {
   const gaps: ContractGap[] = LEFTOVERS.filter(({ path }) => holds(files.paths, path)).map(({ path, reason }) => ({
@@ -157,6 +165,7 @@ export function leftoverGaps(files: ProjectFiles): ContractGap[] {
 }
 
 export const BIOME_PRESET = '@elia97/officina/biome'
+export const BIOME_MONOREPO_PRESET = '@elia97/officina/biome-monorepo'
 export const BIOME_SCHEMA = './node_modules/@biomejs/biome/configuration_schema.json'
 export const LEFTHOOK_PRESET = 'node_modules/@elia97/officina/presets/lefthook.yml'
 
@@ -164,12 +173,12 @@ export const LEFTHOOK_PRESET = 'node_modules/@elia97/officina/presets/lefthook.y
 // «The configuration schema version does not match the CLI version»; con quello del pacchetto no.
 const VERSIONED_SCHEMA = /^https:\/\/biomejs\.dev\/schemas\/[^/]+\/schema\.json$/
 
-export function presetGaps(files: ProjectFiles): ContractGap[] {
+export function presetGaps(files: ProjectFiles, preset: string = BIOME_PRESET): ContractGap[] {
   const gaps: ContractGap[] = []
   const biome = readJson(files, 'biome.json')
   const extended = biome?.extends
-  if (!(Array.isArray(extended) && extended.includes(BIOME_PRESET))) {
-    gaps.push({ path: 'biome.json', message: `non estende \`${BIOME_PRESET}\`` })
+  if (!(Array.isArray(extended) && extended.includes(preset))) {
+    gaps.push({ path: 'biome.json', message: `non estende \`${preset}\`` })
   }
   const schema = biome?.$schema
   if (typeof schema === 'string' && VERSIONED_SCHEMA.test(schema)) {

@@ -1,9 +1,11 @@
-import { FEATURES, type OfficinaConfig } from './config.ts'
+import { FEATURES, type FeatureName, type OfficinaConfig } from './config.ts'
 import type { ContractGap } from './contract.ts'
 
 const CONFIG = 'officina.config.ts'
 
 const asGap = (message: string): ContractGap => ({ path: CONFIG, message })
+
+const loadErrorGap = (error: Error): ContractGap => asGap(`non si carica: ${error.message}`)
 
 function siteUrlGap(siteUrl: string | undefined): string | undefined {
   if (siteUrl === undefined) return '`siteUrl` assente: `check smoke` non ha un host canonico'
@@ -12,10 +14,14 @@ function siteUrlGap(siteUrl: string | undefined): string | undefined {
 }
 
 // Il silenzio vale `'required'`: un controllo si spegne dichiarandolo, non dimenticandolo.
-const featureGaps = (config: OfficinaConfig): ContractGap[] =>
-  FEATURES.filter((name) => config.features?.[name] === undefined).map((name) =>
-    asGap(`\`features.${name}\` non dichiarata: vale \`'required'\`, e il gate fallisce se non trova cosa controllare`),
-  )
+const featureGaps = (config: OfficinaConfig, names: readonly FeatureName[] = FEATURES): ContractGap[] =>
+  names
+    .filter((name) => config.features?.[name] === undefined)
+    .map((name) =>
+      asGap(
+        `\`features.${name}\` non dichiarata: vale \`'required'\`, e il gate fallisce se non trova cosa controllare`,
+      ),
+    )
 
 const representativeGaps = (patterns: readonly string[]): string[] =>
   patterns.map(
@@ -36,7 +42,7 @@ export function configGaps(
   { missingRepresentatives = [], unknownDisabled = [] }: RouteGaps = {},
 ): ContractGap[] {
   if (loaded === undefined) return [{ path: CONFIG, message: 'manca: i valori del progetto per officina stanno qui' }]
-  if (loaded instanceof Error) return [{ path: CONFIG, message: `non si carica: ${loaded.message}` }]
+  if (loaded instanceof Error) return [loadErrorGap(loaded)]
   const messages = [
     siteUrlGap(loaded.siteUrl),
     loaded.icons === undefined ? '`icons.background` assente: `gen icons` non ha un colore di fondo' : undefined,
@@ -47,4 +53,10 @@ export function configGaps(
     ...representativeGaps(missingRepresentatives).map(asGap),
     ...disabledGaps(unknownDisabled).map(asGap),
   ]
+}
+
+export function monorepoConfigGaps(loaded: OfficinaConfig | Error | undefined): ContractGap[] {
+  if (loaded === undefined) return []
+  if (loaded instanceof Error) return [loadErrorGap(loaded)]
+  return featureGaps(loaded, ['roadmap'])
 }

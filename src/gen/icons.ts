@@ -3,6 +3,8 @@ import process from 'node:process'
 
 import { missingInput } from '../lib/cli.ts'
 import { loadConfig } from '../lib/config.ts'
+import { refusedInMonorepo } from '../lib/monorepo.ts'
+import { workspacePackages } from '../lib/workspace.ts'
 
 const FAVICON = 'public/favicon.svg'
 
@@ -10,6 +12,7 @@ const isMissingSharp = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND' && error.message.includes('sharp')
 
 export async function main(): Promise<number> {
+  if (refusedInMonorepo(workspacePackages(process.cwd()))) return 1
   const { icons } = await loadConfig(process.cwd())
   if (icons === undefined) {
     console.error('\n✗ officina.config.ts non dichiara icons.background: è il colore di fondo delle icone.\n')
