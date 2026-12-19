@@ -1,11 +1,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { PANEL_PACKAGE, PANEL_REGISTRIES } from '../gen/panel.mjs'
 import type { ImageSource } from './config.ts'
+
+type SectionImageSource = ImageSource | 'pannello'
 
 // Ciò che serve perché il codice dei generatori compili: i moduli che importa, i punti in cui i
 // generatori iniettano, e le voci di package.json con cui si installa e supera il post-gen.
-type Requirement = { images?: ImageSource } & (
+type Requirement = { images?: SectionImageSource; panel?: true } & (
   | { kind: 'file'; path: string; reason: string }
   | { kind: 'directory'; path: string; extension: string; reason: string }
   | { kind: 'anchor'; path: string; text: string; reason: string }
@@ -75,6 +78,26 @@ export const CONTRACT: Requirement[] = [
     images: 'cloudinary',
   },
   {
+    kind: 'file',
+    path: 'src/components/ui/panel-image.astro',
+    reason: 'una sezione con la foto del pannello la mostra con questo componente',
+    images: 'pannello',
+  },
+  {
+    kind: 'anchor',
+    path: PANEL_REGISTRIES.pages.path,
+    text: PANEL_REGISTRIES.pages.define,
+    reason: 'gen:collection e gen:section registrano lì le pagine a sezioni del pannello',
+    panel: true,
+  },
+  {
+    kind: 'anchor',
+    path: PANEL_REGISTRIES.collections.path,
+    text: PANEL_REGISTRIES.collections.define,
+    reason: 'gen:collection registra lì le collection del pannello',
+    panel: true,
+  },
+  {
     kind: 'anchor',
     path: 'src/content.config.ts',
     text: 'export const collections',
@@ -138,9 +161,19 @@ function readManifest(root: string): Manifest {
   return existsSync(target) ? (JSON.parse(readFileSync(target, 'utf8')) as Manifest) : {}
 }
 
+const dependsOnPanel = ({ dependencies, devDependencies }: Manifest): boolean =>
+  ({ ...dependencies, ...devDependencies })[PANEL_PACKAGE] !== undefined
+
+export const usesPanel = (root: string): boolean => dependsOnPanel(readManifest(root))
+
 export function contractGaps(root: string, images: ImageSource = 'local'): ContractGap[] {
   const manifest = readManifest(root)
-  const required = CONTRACT.filter((requirement) => requirement.images === undefined || requirement.images === images)
+  const panel = dependsOnPanel(manifest)
+  const source: SectionImageSource = panel ? 'pannello' : images
+  const required = CONTRACT.filter(
+    (requirement) =>
+      (requirement.images === undefined || requirement.images === source) && (requirement.panel !== true || panel),
+  )
   return required.flatMap((requirement) => {
     const gap = pathGap(root, requirement) ?? manifestGap(manifest, requirement)
     return gap === undefined ? [] : [gap]

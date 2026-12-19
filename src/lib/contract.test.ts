@@ -1,47 +1,14 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { FIXTURE_ROOT } from '../test-fixture.ts'
-import { CONTRACT, contractGaps } from './contract.ts'
+import { contractGaps } from './contract.ts'
+import { cleanupProjects, completeProject, MANIFEST, write } from './test-helpers/contract-project.ts'
 
-const MANIFEST = 'package.json'
 const COMMON = 'src/lib/schemas/common.ts'
 
-const roots: string[] = []
-
-function write(root: string, rel: string, content: string): void {
-  const target = join(root, rel)
-  mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(target, content)
-}
-
-// Due ancoraggi possono chiedere lo stesso file: scriverlo la seconda volta perderebbe il primo.
-function append(root: string, rel: string, content: string): void {
-  mkdirSync(dirname(join(root, rel)), { recursive: true })
-  appendFileSync(join(root, rel), content)
-}
-
-function completeProject(): string {
-  const root = mkdtempSync(join(tmpdir(), 'contract-'))
-  roots.push(root)
-  const scripts: Record<string, string> = {}
-  const dependencies: Record<string, string> = {}
-  for (const requirement of CONTRACT) {
-    if (requirement.kind === 'script') scripts[requirement.name] = 'echo'
-    else if (requirement.kind === 'dependency') dependencies[requirement.name] = '^1.0.0'
-    else if (requirement.kind === 'directory') write(root, `${requirement.path}/example${requirement.extension}`, '')
-    else if (requirement.kind === 'anchor') append(root, requirement.path, `${requirement.text} = {}\n`)
-    else write(root, requirement.path, '')
-  }
-  write(root, MANIFEST, JSON.stringify({ scripts, dependencies }))
-  return root
-}
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
-})
+afterEach(cleanupProjects)
 
 describe('contractGaps', () => {
   it('non trova niente in un progetto che ha tutti i punti di aggancio', () => {

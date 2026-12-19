@@ -1,11 +1,11 @@
 import { z } from 'astro/zod'
 
 export const {{camelCase name}}Schema = z.strictObject({
-  title: z.string().min(1),
-  description: z.string().optional(),
+  title: z.string().min(1).meta({ label: 'Titolo' }),
+  description: z.string().optional().meta({ label: 'Descrizione', widget: 'textarea' }),
   {{#if document}}
-  pubDate: z.coerce.date(),
-  draft: z.boolean().default(false),
+  pubDate: z.coerce.date().meta({ label: 'Data di pubblicazione' }),
+  draft: z.boolean().default(false).meta({ label: 'Bozza' }),
   {{/if}}
 })
 export type {{pascalCase name}}Entry = z.infer<typeof {{camelCase name}}Schema>

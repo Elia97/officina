@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { cleanupRoots, makeRoot } from '../gen/test-helpers/gen-fixture.ts'
+import { cleanupRoots, makeRoot, PANEL_COLLECTIONS, panelRegistries } from '../gen/test-helpers/gen-fixture.ts'
 import { anchorGaps } from './anchors.ts'
 
 const CONFIG = 'src/content.config.ts'
@@ -120,6 +120,17 @@ describe('i dizionari del progetto', () => {
     const root = makeRoot()
     rmSync(join(root, 'src/i18n'), { recursive: true })
 
+    expect(anchorGaps(root)).toEqual([])
+  })
+})
+
+describe('i registri del pannello', () => {
+  it('con il pannello ne guarda la forma, senza non li legge', () => {
+    const root = makeRoot({ ...panelRegistries(), [PANEL_COLLECTIONS]: 'export const collections = {}\n' })
+
+    expect(anchorGaps(root, true)).toEqual([
+      { path: PANEL_COLLECTIONS, message: '`collections` is not initialized with `definePanelCollections(…)`' },
+    ])
     expect(anchorGaps(root)).toEqual([])
   })
 })

@@ -5,14 +5,16 @@ import { imageData } from './images.mjs'
 import { assertInjectable, injectCollection } from './inject-config.mjs'
 import { assertStringsInjectable, injectStrings } from './inject-strings.mjs'
 import { pageStrings, pathSegments } from './page.mjs'
+import { assertPanelPageCreatable, injectPanelSection, PANEL_REGISTRIES, panelOn } from './panel.mjs'
 import { postGenAction } from './post-gen.mjs'
 import { casings, findSectionedPages, sectionFiles, sectionTargets, validateSectionName } from './section-targets.mjs'
 
 const SECTIONS = 'templates/sections'
 const SECTION = 'templates/section'
 
-const ROLLBACK_HINT =
-  'gen:collection also MODIFIED src/content.config.ts and every dictionary in src/i18n/strings/. Review them ' +
+const rollbackHint = (panel) =>
+  `gen:collection also MODIFIED src/content.config.ts${panel ? `, ${PANEL_REGISTRIES.pages.path}` : ''} and ` +
+  'every dictionary in src/i18n/strings/. Review them ' +
   'with `git diff`, then discard ONLY the injected hunks with `git checkout -p` on those paths, and delete the ' +
   'generated barrel, data layer, page and section files. A re-run without rollback fails pre-flight with ' +
   '"already exists".'
@@ -68,13 +70,23 @@ export function sectionedCollectionActions(plop, answers, root) {
   const segments = pathSegments(plop, answers.page)
   const pageKey = plop.getHelper('camelCase')(segments.join('/'))
   const page = `src/pages/${segments.join('/')}.astro`
-  const strings = pageStrings({ pageKey, pageTitle: plop.getHelper('sentenceCase')(segments.at(-1)), dynamic: false })
+  const pageTitle = plop.getHelper('sentenceCase')(segments.at(-1))
+  const strings = pageStrings({ pageKey, pageTitle, dynamic: false })
+  const panel = panelOn()
+  const registration = {
+    root,
+    collection,
+    section,
+    sectionTitle: plop.getHelper('sentenceCase')(section.kebab),
+    pageTitle,
+  }
   const data = { collection: answers.name, pageKey, ...imageData(answers) }
   const [schema, content, component] = sectionFiles(targets, section.kebab)
   return [
     () => {
       assertInjectable({ root, camel: collection.camel, kebab: collection.kebab })
       assertCreatable({ root, targets, page, section, strings })
+      if (panel) assertPanelPageCreatable(registration)
       return 'content.config.ts, page and dictionary contract checks passed'
     },
     { type: 'add', path: targets.barrel, templateFile: `${SECTIONS}/index.ts.hbs`, data },
@@ -86,8 +98,9 @@ export function sectionedCollectionActions(plop, answers, root) {
     () => {
       injectCollection({ root, camel: collection.camel, kebab: collection.kebab, sections: true })
       injectStrings({ root, entries: strings })
+      if (panel) injectPanelSection(registration)
       return `injected sectioned collection ${collection.kebab} and ${strings.map(({ key }) => key).join(', ')}`
     },
-    postGenAction(root, ROLLBACK_HINT),
+    postGenAction(root, rollbackHint(panel)),
   ]
 }

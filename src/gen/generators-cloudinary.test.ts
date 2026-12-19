@@ -1,38 +1,11 @@
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { contentFindings } from '../lib/check-placeholders.ts'
 import collectionGenerator from './collection.mjs'
 import sectionGenerator from './section.mjs'
-import {
-  type Answers,
-  actionsFor,
-  addActions,
-  functionSteps,
-  promptNamed,
-  registerWith,
-  runAction,
-} from './test-helpers/fake-plop.ts'
+import { actionsFor, functionSteps, promptNamed, registerWith, runAction } from './test-helpers/fake-plop.ts'
 import { cleanupRoots, makeRoot, read } from './test-helpers/gen-fixture.ts'
-
-// plop non riesporta handlebars: i template li rende quello di node-plop, una sua dipendenza.
-const fromPlop = createRequire(createRequire(import.meta.url).resolve('plop/package.json'))
-const handlebars = createRequire(fromPlop.resolve('node-plop/package.json'))('handlebars')
-
-const HELPERS = ['camelCase', 'dashCase', 'pascalCase'] as const
-
-function generate(define: typeof sectionGenerator, name: string, answers: Answers): Record<string, string> {
-  const { plop, config } = registerWith(define, name)
-  const engine = handlebars.create()
-  for (const helper of HELPERS) engine.registerHelper(helper, plop.getHelper(helper))
-  return Object.fromEntries(
-    addActions(actionsFor(config, answers)).map(({ path, templateFile, data }) => {
-      const source = readFileSync(new URL(templateFile, import.meta.url), 'utf8')
-      return [path, engine.compile(source)({ ...data, ...answers }) as string]
-    }),
-  )
-}
+import { generate } from './test-helpers/render.ts'
 
 const gallery = { collection: 'homepage', name: 'gallery', image: true }
 const about = { name: 'about', sections: true, page: 'about-us', section: 'intro', image: true }
@@ -62,7 +35,7 @@ describe("gen:section con `images: 'cloudinary'`", () => {
 
     expect(schema).toContain("import { ctaSchema, photoSchema } from '../common'")
     expect(schema).toContain('export function gallerySectionSchema() {')
-    expect(schema).toContain('    image: photoSchema,')
+    expect(schema).toContain("    image: photoSchema.meta({ label: 'Foto' }),")
     expect(schema).not.toContain('SchemaContext')
     expect(files['src/content/homepage/gallery.yml']).toContain("image:\n  public_id: '<PUBLIC_ID>'\n  alt: ")
     expect(component).toContain("import Photo from '@/components/ui/photo.astro'")
@@ -119,14 +92,14 @@ describe('gen:collection a sezioni, con la prima sezione che ha una foto', () =>
 
     expect(files['src/lib/schemas/about/index.ts']).toContain('export function aboutCollectionSchema() {')
     expect(files['src/lib/schemas/about/index.ts']).not.toContain('SchemaContext')
-    expect(files['src/lib/schemas/about/intro.ts']).toContain('image: photoSchema,')
+    expect(files['src/lib/schemas/about/intro.ts']).toContain("image: photoSchema.meta({ label: 'Foto' }),")
   })
 
   it('con le foto locali il barrel passa il contesto alla sezione', () => {
     const files = generate(collectionGenerator, 'collection', about)
 
     expect(files['src/lib/schemas/about/index.ts']).toContain('introSectionSchema(context)')
-    expect(files['src/lib/schemas/about/intro.ts']).toContain('image: imageSchema(image),')
+    expect(files['src/lib/schemas/about/intro.ts']).toContain("image: imageSchema(image).meta({ label: 'Foto' }),")
   })
 })
 

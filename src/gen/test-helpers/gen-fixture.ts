@@ -43,3 +43,27 @@ export function read(root: string, rel: string): string {
 export function cleanupRoots(): void {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 }
+
+// I due registri nella forma del README di @elia97/pannello.
+export const PANEL_PAGES = 'src/lib/panel/pages.ts'
+export const PANEL_COLLECTIONS = 'src/lib/panel/collections.ts'
+
+export const panelRegistries = (): Record<string, string> => ({
+  [PANEL_PAGES]: `import { definePanelPages } from '@elia97/pannello'
+
+import { heroSectionSchema } from '@/lib/schemas/homepage/hero'
+
+export const pages = definePanelPages({
+  homepage: {
+    title: 'Homepage',
+    sections: {
+      hero: { title: 'Hero', file: 'src/content/homepage/hero.yml', schema: heroSectionSchema() },
+    },
+  },
+})
+`,
+  [PANEL_COLLECTIONS]: `import { definePanelCollections } from '@elia97/pannello'
+
+export const collections = definePanelCollections({})
+`,
+})

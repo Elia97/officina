@@ -12,6 +12,7 @@ import {
   imagesSetting,
   loadConfig,
 } from '../lib/config.ts'
+import { usesPanel } from '../lib/contract.ts'
 import { refusedInMonorepo } from '../lib/monorepo.ts'
 import { workspacePackages } from '../lib/workspace.ts'
 import { PROJECT_GENERATORS } from './plopfile.mjs'
@@ -29,10 +30,12 @@ export const plopEnv = (
   generators: GeneratorsSetting,
   images: ImageSource,
   base: NodeJS.ProcessEnv = process.env,
+  panel = false,
 ): NodeJS.ProcessEnv => ({
   ...base,
   OFFICINA_IMAGES: images,
   ...(generators === 'project' ? { OFFICINA_GENERATORS: 'project' } : {}),
+  ...(panel ? { OFFICINA_PANEL: '1' } : {}),
 })
 
 export async function main(args: string[] = []): Promise<number> {
@@ -49,7 +52,7 @@ export async function main(args: string[] = []): Promise<number> {
   if (setting === 'project' && missingInput(PROJECT_GENERATORS, "con `generators: 'project'` i generatori sono i suoi"))
     return 1
 
-  const env = plopEnv(setting, imagesSetting(config))
+  const env = plopEnv(setting, imagesSetting(config), process.env, usesPanel(process.cwd()))
   const result = spawnSync(process.execPath, plopCommand(args, process.cwd()), { stdio: 'inherit', env })
   return result.status ?? 1
 }

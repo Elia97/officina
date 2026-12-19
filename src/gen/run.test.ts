@@ -19,4 +19,8 @@ describe('plopEnv', () => {
     expect(plopEnv('required', 'cloudinary', { PATH: '/bin' })).toEqual({ PATH: '/bin', OFFICINA_IMAGES: 'cloudinary' })
     expect(plopEnv('project', 'local', {})).toEqual({ OFFICINA_IMAGES: 'local', OFFICINA_GENERATORS: 'project' })
   })
+
+  it('accende il pannello solo quando il progetto ne ha il pacchetto', () => {
+    expect(plopEnv('required', 'local', {}, true)).toEqual({ OFFICINA_IMAGES: 'local', OFFICINA_PANEL: '1' })
+  })
 })

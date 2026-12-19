@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { HookPointError } from '../gen/hook-points.mjs'
 import { assertSectionAnchors } from '../gen/inject-section.mjs'
 import { assertDictionaries } from '../gen/inject-strings.mjs'
+import { assertPanelRegistries } from '../gen/panel.mjs'
 import { sectionedCollections } from '../gen/section-targets.mjs'
 import type { ContractGap } from './contract.ts'
 
@@ -11,6 +12,7 @@ import type { ContractGap } from './contract.ts'
 // stessi controlli del pre-volo, tolto ciò che dipende dal nome della cosa nuova.
 const CONFIG = 'src/content.config.ts'
 const DICTIONARIES = 'src/i18n/strings'
+const PANEL = 'src/lib/panel'
 
 interface Collection {
   camel: string
@@ -39,6 +41,7 @@ function dictionaryGaps(root: string): ContractGap[] {
   return gapsFrom(DICTIONARIES, () => assertDictionaries({ root }))
 }
 
-export function anchorGaps(root: string): ContractGap[] {
-  return [...sectionGaps(root), ...dictionaryGaps(root)]
+export function anchorGaps(root: string, panel = false): ContractGap[] {
+  const registries = panel ? gapsFrom(PANEL, () => assertPanelRegistries({ root })) : []
+  return [...sectionGaps(root), ...dictionaryGaps(root), ...registries]
 }

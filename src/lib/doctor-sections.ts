@@ -22,7 +22,7 @@ import {
   type OfficinaConfig,
 } from './config.ts'
 import { configGaps, monorepoConfigGaps, type RouteGaps } from './config-gaps.ts'
-import { type ContractGap, contractGaps } from './contract.ts'
+import { type ContractGap, contractGaps, usesPanel } from './contract.ts'
 import { databaseAuthGaps, workspaceDatabaseGaps } from './database-auth.ts'
 import { dependabotGaps } from './dependabot.ts'
 import { MONOREPO_GENERATORS_OFF, workspaceManifests } from './monorepo.ts'
@@ -48,7 +48,7 @@ function generatorSections(root: string, config: OfficinaConfig): Section[] {
   if (setting === 'required') {
     return [
       { title: HOOK_POINTS, gaps: contractGaps(root, imagesSetting(config)) },
-      { title: ANCHORS, gaps: anchorGaps(root) },
+      { title: ANCHORS, gaps: anchorGaps(root, usesPanel(root)) },
     ]
   }
   const off = `spento da \`features.generators: ${setting === false ? 'false' : "'project'"}\``
