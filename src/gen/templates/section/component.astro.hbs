@@ -6,6 +6,9 @@ import { Image } from 'astro:assets'
 import Button from '@/components/ui/button.astro'
 import Container from '@/components/ui/container.astro'
 import Heading from '@/components/ui/heading.astro'
+{{#if panelImage}}
+import PanelImage from '@/components/ui/panel-image.astro'
+{{/if}}
 {{#if cloudinaryImage}}
 import Photo from '@/components/ui/photo.astro'
 {{/if}}
@@ -36,6 +39,15 @@ const href = (url: string) => ctaHref(Astro.currentLocale, url)
     {{#if cloudinaryImage}}
     <Photo
       publicId={image.public_id}
+      alt={image.alt}
+      widths={[640, 960, 1280, 1920]}
+      sizes="(min-width: 96rem) 96rem, 100vw"
+      class="mt-8 h-auto w-full rounded-lg"
+    />
+    {{/if}}
+    {{#if panelImage}}
+    <PanelImage
+      src={image.src}
       alt={image.alt}
       widths={[640, 960, 1280, 1920]}
       sizes="(min-width: 96rem) 96rem, 100vw"

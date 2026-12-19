@@ -1,6 +1,9 @@
 {{#if localImage}}
 import type { SchemaContext } from 'astro:content'
 {{/if}}
+{{#if panelImage}}
+import { imageSchema } from '@elia97/pannello'
+{{/if}}
 import { z } from 'astro/zod'
 
 import { ctaSchema{{#if localImage}}, imageSchema{{/if}}{{#if cloudinaryImage}}, photoSchema{{/if}} } from '../common'
@@ -8,15 +11,18 @@ import { ctaSchema{{#if localImage}}, imageSchema{{/if}}{{#if cloudinaryImage}},
 export function {{camelCase section}}SectionSchema({{#if localImage}}{ image }: SchemaContext{{/if}}) {
   return z.strictObject({
     section: z.literal('{{camelCase section}}'),
-    title: z.string().min(1),
-    body: z.string().optional(),
+    title: z.string().min(1).meta({ label: 'Titolo' }),
+    body: z.string().optional().meta({ label: 'Testo', widget: 'textarea' }),
     {{#if localImage}}
-    image: imageSchema(image),
+    image: imageSchema(image).meta({ label: 'Foto' }),
     {{/if}}
     {{#if cloudinaryImage}}
-    image: photoSchema,
+    image: photoSchema.meta({ label: 'Foto' }),
     {{/if}}
-    buttons: z.array(ctaSchema).default([]),
+    {{#if panelImage}}
+    image: imageSchema().meta({ label: 'Foto' }),
+    {{/if}}
+    buttons: z.array(ctaSchema).default([]).meta({ label: 'Pulsanti' }),
   })
 }
 

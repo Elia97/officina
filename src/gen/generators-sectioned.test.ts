@@ -72,6 +72,7 @@ describe('gen:collection, pagina a sezioni: i file', () => {
         pageKey: 'companyAboutUs',
         localImage: false,
         cloudinaryImage: false,
+        panelImage: false,
       })
       expect(Object.keys(action.data ?? {}).filter((key) => key in answers)).toEqual([])
     }
