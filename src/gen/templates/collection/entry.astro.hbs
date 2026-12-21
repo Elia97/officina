@@ -1,0 +1,22 @@
+---
+import Container from '@/components/ui/container.astro'
+import Heading from '@/components/ui/heading.astro'
+import Section from '@/components/ui/section.astro'
+import type { {{pascalCase name}}Entry } from '@/lib/schemas/{{dashCase name}}'
+
+interface Props {
+  entry: { id: string; collection: '{{dashCase name}}'; data: {{pascalCase name}}Entry }
+}
+
+const { title, description } = Astro.props.entry.data
+---
+
+<Section>
+  <Container>
+    <Heading as="h1" size="h1">{title}</Heading>
+    {description && <p class="mt-4 max-w-2xl text-pretty text-muted-foreground">{description}</p>}
+    {{#if document}}
+    <div class="mt-8"><slot /></div>
+    {{/if}}
+  </Container>
+</Section>

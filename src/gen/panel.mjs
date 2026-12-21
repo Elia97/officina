@@ -51,11 +51,16 @@ function pageSections(page, path, fail) {
   return object
 }
 
-function sectionSchemaName(source, collection, section, fail, path) {
-  for (const name of [`${section.camel}SectionSchema`, `${collection.camel}${section.pascal}SectionSchema`]) {
-    if (!isNameTaken(source, name)) return name
+function sectionNames(source, collection, section, fail, path) {
+  const plain = { schema: `${section.camel}SectionSchema`, component: section.pascal }
+  const prefixed = {
+    schema: `${collection.camel}${section.pascal}SectionSchema`,
+    component: `${collection.pascal}${section.pascal}`,
   }
-  return fail(path, `both \`${section.camel}SectionSchema\` and its prefixed alias are already taken`)
+  const taken = (names) => Object.values(names).find((name) => isNameTaken(source, name))
+  if (!taken(plain)) return plain
+  if (!taken(prefixed)) return prefixed
+  return fail(path, `both \`${taken(plain)}\` and the prefixed \`${taken(prefixed)}\` are already taken`)
 }
 
 function locatePage(project, root, collection, section, fail) {
@@ -66,7 +71,7 @@ function locatePage(project, root, collection, section, fail) {
   if (sections && property(sections, section.camel)) {
     fail(path, `section "${section.camel}" is already registered on the page "${collection.camel}"`)
   }
-  return { source, object, sections, schema: sectionSchemaName(source, collection, section, fail, path) }
+  return { source, object, sections, ...sectionNames(source, collection, section, fail, path) }
 }
 
 export function assertPanelSectionInjectable({ root, collection, section }) {
@@ -81,15 +86,19 @@ export function assertPanelPageCreatable({ root, collection, section }) {
 
 export function injectPanelSection({ root, collection, section, sectionTitle, pageTitle }) {
   const project = new Project()
-  const { source, object, sections, schema } = locatePage(project, root, collection, section, failSection)
+  const { source, object, sections, schema, component } = locatePage(project, root, collection, section, failSection)
   const imported = `${section.camel}SectionSchema`
   source.addImportDeclaration({
     moduleSpecifier: `@/lib/schemas/${collection.kebab}/${section.kebab}`,
     namedImports: [schema === imported ? imported : { name: imported, alias: schema }],
   })
+  source.addImportDeclaration({
+    moduleSpecifier: `@/components/${collection.kebab}/${section.kebab}.astro`,
+    defaultImport: component,
+  })
   const entry =
     `{ title: '${sectionTitle}', file: 'src/content/${collection.kebab}/${section.kebab}.yml', ` +
-    `schema: ${schema}() }`
+    `schema: ${schema}(), component: ${component} }`
   const target =
     sections ??
     pageSections(
@@ -101,17 +110,18 @@ export function injectPanelSection({ root, collection, section, sectionTitle, pa
   project.saveSync()
 }
 
+export const entryComponent = ({ kebab }) => `src/components/${kebab}/${kebab}-entry.astro`
+
 function locateCollections(project, root, collection) {
   const { path } = PANEL_REGISTRIES.collections
   const { source, object } = locateRegistry(project, root, PANEL_REGISTRIES.collections, failCollection)
   if (property(object, collection.camel) || property(object, `'${collection.kebab}'`)) {
     failCollection(path, `a collection named "${collection.kebab}" is already registered`)
   }
-  if (isNameTaken(source, `${collection.camel}Schema`)) {
-    failCollection(
-      path,
-      `the identifier \`${collection.camel}Schema\` is already taken — the injected import would collide`,
-    )
+  for (const name of [`${collection.camel}Schema`, `${collection.pascal}Entry`]) {
+    if (isNameTaken(source, name)) {
+      failCollection(path, `the identifier \`${name}\` is already taken — the injected import would collide`)
+    }
   }
   return { source, object }
 }
@@ -124,12 +134,17 @@ export function injectPanelCollection({ root, collection, title, document }) {
   const project = new Project()
   const { source, object } = locateCollections(project, root, collection)
   const schema = `${collection.camel}Schema`
+  const component = `${collection.pascal}Entry`
   source.addImportDeclaration({ moduleSpecifier: `@/lib/schemas/${collection.kebab}`, namedImports: [schema] })
+  source.addImportDeclaration({
+    moduleSpecifier: entryComponent(collection).replace(/^src\//, '@/'),
+    defaultImport: component,
+  })
   object.addPropertyAssignment({
     name: collectionKey(collection),
     initializer:
       `{ title: '${title}', folder: 'src/content/${collection.kebab}', ` +
-      `format: '${document ? 'markdown' : 'yaml'}', schema: ${schema} }`,
+      `format: '${document ? 'markdown' : 'yaml'}', schema: ${schema}, component: ${component} }`,
   })
   project.saveSync()
 }

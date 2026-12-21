@@ -103,7 +103,7 @@ describe('gen:section con il pannello', () => {
     run(sectionGenerator, 'section', gallery)
 
     expect(read(root, PANEL_PAGES)).toContain(
-      "gallery: { title: 'Gallery', file: 'src/content/homepage/gallery.yml', schema: gallerySectionSchema() }",
+      "gallery: { title: 'Gallery', file: 'src/content/homepage/gallery.yml', schema: gallerySectionSchema(), component: Gallery }",
     )
     expect(read(root, 'src/lib/schemas/homepage/index.ts')).toContain('gallerySectionSchema()')
   })
@@ -127,7 +127,7 @@ describe('gen:collection con il pannello', () => {
     run(collectionGenerator, 'collection', about)
 
     expect(read(root, PANEL_PAGES)).toMatch(
-      /about: \{ title: 'About us', sections: \{\s*intro: \{ title: 'Intro', file: 'src\/content\/about\/intro\.yml', schema: introSectionSchema\(\) \}/,
+      /about: \{ title: 'About us', sections: \{\s*intro: \{ title: 'Intro', file: 'src\/content\/about\/intro\.yml', schema: introSectionSchema\(\), component: Intro \}/,
     )
   })
 
@@ -137,8 +137,19 @@ describe('gen:collection con il pannello', () => {
     run(collectionGenerator, 'collection', services)
 
     expect(read(root, PANEL_COLLECTIONS)).toContain(
-      "services: { title: 'Services', folder: 'src/content/services', format: 'yaml', schema: servicesSchema }",
+      "services: { title: 'Services', folder: 'src/content/services', format: 'yaml', schema: servicesSchema, component: ServicesEntry }",
     )
+  })
+
+  it('scrive il componente della voce, con il corpo in uno slot per i documenti', () => {
+    enter()
+    const path = 'src/components/case-studies/case-studies-entry.astro'
+    const component = (document: boolean) =>
+      generate(collectionGenerator, 'collection', { ...services, name: 'caseStudies', document })[path] ?? ''
+
+    expect(component(false)).toContain("entry: { id: string; collection: 'case-studies'; data: CaseStudiesEntry }")
+    expect(component(false)).not.toContain('<slot />')
+    expect(component(true)).toContain('<div class="mt-8"><slot /></div>')
   })
 })
 
@@ -152,5 +163,6 @@ describe('senza il pannello', () => {
 
     expect(read(root, PANEL_PAGES)).toBe(registries[PANEL_PAGES])
     expect(read(root, PANEL_COLLECTIONS)).toBe(registries[PANEL_COLLECTIONS])
+    expect(Object.keys(generate(collectionGenerator, 'collection', services))).toHaveLength(2)
   })
 })

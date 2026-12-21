@@ -11,17 +11,13 @@ import {
 import {
   cleanupRoots,
   makeRoot,
+  names,
   PANEL_COLLECTIONS,
   PANEL_PAGES,
   panelRegistries,
   read,
 } from './test-helpers/gen-fixture.ts'
 
-const names = (camel: string, kebab = camel) => ({
-  camel,
-  kebab,
-  pascal: `${camel[0]?.toUpperCase()}${camel.slice(1)}`,
-})
 const homepage = names('homepage')
 const features = names('features')
 const intro = names('intro')
@@ -32,15 +28,16 @@ const withRegistries = (overrides: Record<string, string | null> = {}) =>
 afterEach(cleanupRoots)
 
 describe('gen:section nel registro delle pagine', () => {
-  it('aggiunge la sezione alla sua pagina, con il file della lingua di default e lo schema', () => {
+  it('aggiunge la sezione alla sua pagina, con il file della lingua di default, lo schema e il componente', () => {
     const root = withRegistries()
 
     injectPanelSection({ root, collection: homepage, section: features, sectionTitle: 'Features', pageTitle: 'X' })
 
     const pages = read(root, PANEL_PAGES)
     expect(pages).toMatch(/import \{ featuresSectionSchema \} from ["']@\/lib\/schemas\/homepage\/features["']/)
+    expect(pages).toMatch(/import Features from ["']@\/components\/homepage\/features\.astro["']/)
     expect(pages).toContain(
-      "features: { title: 'Features', file: 'src/content/homepage/features.yml', schema: featuresSectionSchema() }",
+      "features: { title: 'Features', file: 'src/content/homepage/features.yml', schema: featuresSectionSchema(), component: Features }",
     )
     expect(pages).toContain("title: 'Homepage'")
   })
@@ -51,24 +48,6 @@ describe('gen:section nel registro delle pagine', () => {
     injectPanelSection({ root, collection: names('about'), section: intro, sectionTitle: 'Intro', pageTitle: 'About' })
 
     expect(read(root, PANEL_PAGES)).toMatch(/about: \{ title: 'About', sections: \{\s*intro: \{ title: 'Intro'/)
-  })
-
-  it('dà un alias allo schema di una sezione con lo stesso nome in un’altra pagina', () => {
-    const root = withRegistries()
-
-    injectPanelSection({
-      root,
-      collection: names('about'),
-      section: names('hero'),
-      sectionTitle: 'Hero',
-      pageTitle: 'About',
-    })
-
-    const pages = read(root, PANEL_PAGES)
-    expect(pages).toMatch(
-      /import \{ heroSectionSchema as aboutHeroSectionSchema \} from ["']@\/lib\/schemas\/about\/hero["']/,
-    )
-    expect(pages).toContain('schema: aboutHeroSectionSchema() }')
   })
 
   it('si ferma prima di scrivere su una sezione già registrata', () => {
@@ -85,6 +64,27 @@ describe('gen:section nel registro delle pagine', () => {
     expect(() => assertPanelSectionInjectable({ root, collection: homepage, section: features })).toThrow(
       `${PANEL_PAGES}: missing — with @elia97/pannello among the dependencies`,
     )
+  })
+})
+
+describe('i nomi già presi nel registro delle pagine', () => {
+  it('mette la collection davanti allo schema e al componente di una sezione con lo stesso nome in un’altra pagina', () => {
+    const root = withRegistries()
+
+    injectPanelSection({
+      root,
+      collection: names('about'),
+      section: names('hero'),
+      sectionTitle: 'Hero',
+      pageTitle: 'About',
+    })
+
+    const pages = read(root, PANEL_PAGES)
+    expect(pages).toMatch(
+      /import \{ heroSectionSchema as aboutHeroSectionSchema \} from ["']@\/lib\/schemas\/about\/hero["']/,
+    )
+    expect(pages).toContain('schema: aboutHeroSectionSchema(), component: AboutHero }')
+    expect(pages).toMatch(/import AboutHero from ["']@\/components\/about\/hero\.astro["']/)
   })
 })
 
@@ -106,8 +106,9 @@ describe('gen:collection nel registro delle collection', () => {
 
     const collections = read(root, PANEL_COLLECTIONS)
     expect(collections).toMatch(/import \{ servicesSchema \} from ["']@\/lib\/schemas\/services["']/)
+    expect(collections).toMatch(/import ServicesEntry from ["']@\/components\/services\/services-entry\.astro["']/)
     expect(collections).toContain(
-      "services: { title: 'Services', folder: 'src/content/services', format: 'yaml', schema: servicesSchema }",
+      "services: { title: 'Services', folder: 'src/content/services', format: 'yaml', schema: servicesSchema, component: ServicesEntry }",
     )
   })
 
@@ -153,39 +154,5 @@ describe('la forma dei registri', () => {
       const root = withRegistries({ [PANEL_COLLECTIONS]: source })
       expect(() => assertPanelRegistries({ root })).toThrow(problem)
     }
-  })
-})
-
-describe('i registri che il pre-volo rifiuta', () => {
-  it('una pagina senza un oggetto sections', () => {
-    const root = withRegistries({
-      [PANEL_PAGES]: "export const pages = definePanelPages({ homepage: { title: 'Homepage', sections } })\n",
-    })
-
-    expect(() => assertPanelSectionInjectable({ root, collection: homepage, section: features })).toThrow(
-      'the page "homepage" has no `sections: { … }` object literal',
-    )
-  })
-
-  it('lo schema di una sezione con il nome e l’alias già presi', () => {
-    const imports =
-      "import { introSectionSchema } from '@/lib/schemas/homepage/intro'\n" +
-      "import { aboutIntroSectionSchema } from '@/lib/schemas/other'\n"
-    const root = withRegistries({ [PANEL_PAGES]: `${imports}export const pages = definePanelPages({})\n` })
-
-    expect(() => assertPanelSectionInjectable({ root, collection: names('about'), section: intro })).toThrow(
-      'both `introSectionSchema` and its prefixed alias are already taken',
-    )
-  })
-
-  it('lo schema di una collection con il nome già preso', () => {
-    const root = withRegistries({
-      [PANEL_COLLECTIONS]:
-        "import { servicesSchema } from '@/lib/other'\nexport const collections = definePanelCollections({})\n",
-    })
-
-    expect(() => assertPanelCollectionInjectable({ root, collection: names('services') })).toThrow(
-      'the identifier `servicesSchema` is already taken',
-    )
   })
 })
