@@ -19,6 +19,7 @@ function flatCollectionActions(plop, answers, root) {
       type: 'add',
       path: 'src/lib/schemas/{{dashCase name}}.ts',
       templateFile: `${tpl}/schema.ts.hbs`,
+      data: { panel },
     },
     {
       type: 'add',

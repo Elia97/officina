@@ -25,5 +25,3 @@ export function {{camelCase section}}SectionSchema({{#if localImage}}{ image }: 
     buttons: z.array(ctaSchema).default([]).meta({ label: 'Pulsanti' }),
   })
 }
-
-export type {{pascalCase section}}Section = z.infer<ReturnType<typeof {{camelCase section}}SectionSchema>>

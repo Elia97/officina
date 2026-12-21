@@ -8,4 +8,7 @@ export const {{camelCase name}}Schema = z.strictObject({
   draft: z.boolean().default(false).meta({ label: 'Bozza' }),
   {{/if}}
 })
+{{#if panel}}
+
 export type {{pascalCase name}}Entry = z.infer<typeof {{camelCase name}}Schema>
+{{/if}}
