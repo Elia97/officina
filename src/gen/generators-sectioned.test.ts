@@ -9,6 +9,7 @@ import {
   runAction,
 } from './test-helpers/fake-plop.ts'
 import { cleanupRoots, makeRoot, read } from './test-helpers/gen-fixture.ts'
+import { generate } from './test-helpers/render.ts'
 
 let original: string
 
@@ -61,6 +62,14 @@ describe('gen:collection, pagina a sezioni: i file', () => {
       ['src/content/about/intro.yml', 'section/content.yml.hbs'],
       ['src/components/about/intro.astro', 'section/component.astro.hbs'],
     ])
+  })
+
+  it('lo schema della prima sezione non esporta un tipo: il componente prende le props dallo strato dati', () => {
+    const files = generate(collectionGenerator, 'collection', answers)
+
+    expect(files['src/lib/schemas/about/intro.ts']).toContain('export function introSectionSchema()')
+    expect(files['src/lib/schemas/about/intro.ts']).not.toContain('export type')
+    expect(files['src/components/about/intro.astro']).toContain("type Props = AboutSections['intro']")
   })
 
   it('passa in data solo quello che le risposte non danno, perché node-plop fa vincere le risposte su data', () => {

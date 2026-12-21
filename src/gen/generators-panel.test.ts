@@ -18,6 +18,8 @@ const gallery = { collection: 'homepage', name: 'gallery', image: true }
 const about = { name: 'about', sections: true, page: 'about-us', section: 'intro', image: false }
 const services = { name: 'services', sections: false, document: false }
 
+const COLLECTION_SCHEMA = 'src/lib/schemas/{{dashCase name}}.ts'
+
 let original: string
 
 const enter = (overrides: Record<string, string | null> = {}): string => {
@@ -50,9 +52,7 @@ describe('le etichette dei campi', () => {
     const section = generate(sectionGenerator, 'section', { ...gallery, image: false })[
       'src/lib/schemas/homepage/gallery.ts'
     ]
-    const documents = generate(collectionGenerator, 'collection', { ...services, document: true })[
-      'src/lib/schemas/{{dashCase name}}.ts'
-    ]
+    const documents = generate(collectionGenerator, 'collection', { ...services, document: true })[COLLECTION_SCHEMA]
 
     expect(section).toContain("title: z.string().min(1).meta({ label: 'Titolo' }),")
     expect(section).toContain("body: z.string().optional().meta({ label: 'Testo', widget: 'textarea' }),")
@@ -151,9 +151,24 @@ describe('gen:collection con il pannello', () => {
     expect(component(false)).not.toContain('<slot />')
     expect(component(true)).toContain('<div class="mt-8"><slot /></div>')
   })
+
+  it('esporta dallo schema il tipo della voce, che il componente importa', () => {
+    enter()
+    const schema = generate(collectionGenerator, 'collection', services)[COLLECTION_SCHEMA]
+
+    expect(schema).toContain('export type ServicesEntry = z.infer<typeof servicesSchema>')
+  })
 })
 
 describe('senza il pannello', () => {
+  it.each([false, true])('lo schema di una collection non esporta il tipo della voce (documenti: %s)', (document) => {
+    enter()
+    const schema = generate(collectionGenerator, 'collection', { ...services, document })[COLLECTION_SCHEMA]
+
+    expect(schema).toContain('export const servicesSchema')
+    expect(schema).not.toContain('export type')
+  })
+
   it('i generatori non chiedono i registri e non li toccano', () => {
     const registries = panelRegistries()
     const root = enter(registries)
