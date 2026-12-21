@@ -1,17 +1,18 @@
 import { isValidIdentifier } from './identifier.mjs'
 import { assertInjectable, injectCollection } from './inject-config.mjs'
-import { assertPanelCollectionInjectable, injectPanelCollection, panelOn } from './panel.mjs'
+import { assertPanelCollectionInjectable, entryComponent, injectPanelCollection, panelOn } from './panel.mjs'
 import { postGenAction } from './post-gen.mjs'
+import { casings } from './section-targets.mjs'
 import { sectionedCollectionActions, sectionedCollectionPrompts } from './sectioned-collection.mjs'
 
-function flatCollectionActions(root, answers) {
+function flatCollectionActions(plop, answers, root) {
   const tpl = 'templates/collection'
   const panel = panelOn()
-  const names = (a, api) => ({ camel: api.getHelper('camelCase')(a.name), kebab: api.getHelper('dashCase')(a.name) })
+  const collection = casings(plop, answers.name)
   return [
-    (a, _config, api) => {
-      assertInjectable({ root, ...names(a, api) })
-      if (panel) assertPanelCollectionInjectable({ root, collection: names(a, api) })
+    () => {
+      assertInjectable({ root, camel: collection.camel, kebab: collection.kebab })
+      if (panel) assertPanelCollectionInjectable({ root, collection })
       return 'content.config.ts contract checks passed'
     },
     {
@@ -24,13 +25,15 @@ function flatCollectionActions(root, answers) {
       path: answers.document ? 'src/content/{{dashCase name}}/example.md' : 'src/content/{{dashCase name}}/example.yml',
       templateFile: answers.document ? `${tpl}/doc.md.hbs` : `${tpl}/data.yml.hbs`,
     },
-    (a, _config, api) => {
-      injectCollection({ root, ...names(a, api), document: a.document })
+    ...(panel ? [{ type: 'add', path: entryComponent(collection), templateFile: `${tpl}/entry.astro.hbs` }] : []),
+    () => {
+      const { document } = answers
+      injectCollection({ root, camel: collection.camel, kebab: collection.kebab, document })
       if (panel) {
-        const title = api.getHelper('sentenceCase')(a.name)
-        injectPanelCollection({ root, collection: names(a, api), title, document: a.document })
+        const title = plop.getHelper('sentenceCase')(answers.name)
+        injectPanelCollection({ root, collection, title, document })
       }
-      return `injected collection in content.config.ts${panel ? ' and the panel' : ''}: ${a.name}`
+      return `injected collection in content.config.ts${panel ? ' and the panel' : ''}: ${answers.name}`
     },
     postGenAction(root),
   ]
@@ -72,6 +75,6 @@ export default function collectionGenerator(plop) {
     actions: (answers) =>
       answers.sections === true
         ? sectionedCollectionActions(plop, answers, root)
-        : flatCollectionActions(root, answers),
+        : flatCollectionActions(plop, answers, root),
   })
 }

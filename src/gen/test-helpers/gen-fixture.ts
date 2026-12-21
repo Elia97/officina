@@ -67,3 +67,9 @@ export const pages = definePanelPages({
 export const collections = definePanelCollections({})
 `,
 })
+
+export const names = (camel: string, kebab = camel) => ({
+  camel,
+  kebab,
+  pascal: `${camel[0]?.toUpperCase()}${camel.slice(1)}`,
+})
