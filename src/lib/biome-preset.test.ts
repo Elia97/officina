@@ -58,3 +58,21 @@ describe('il preset di Biome in un progetto con drizzle', () => {
     expect(output).toContain('drizzle.config.ts')
   })
 })
+
+describe('il preset di Biome e il limite di righe per file', () => {
+  const LONG = Array.from({ length: 201 }, (_, index) => `export const value${index} = ${index}\n`).join('')
+
+  it.each(['pages', 'collections'])('non vale per il registro del pannello %s.ts', (name) => {
+    const { status, output } = biomeCi(project({ [`src/lib/panel/${name}.ts`]: LONG }))
+
+    expect(output).not.toContain('noExcessiveLinesPerFile')
+    expect(status).toBe(0)
+  })
+
+  it('vale per gli altri file della stessa cartella', () => {
+    const { status, output } = biomeCi(project({ 'src/lib/panel/image-url.ts': LONG }))
+
+    expect(output).toContain('lint/style/noExcessiveLinesPerFile')
+    expect(status).toBe(1)
+  })
+})
