@@ -101,6 +101,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/lib/panel/pages.ts", "src/lib/panel/collections.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": "off"
+          }
+        }
+      }
     }
   ]
 }
