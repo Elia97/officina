@@ -22,6 +22,10 @@ const WORKSPACE = position(({ id }) => id === 'workspace')
 const MONOREPO = { 'steps.workspace.outputs.monorepo': 'true' }
 const PATHS = { 'steps.scope.outputs.docs-only': 'false', 'steps.scope.outputs.release-only': 'false' }
 
+const { packageManager }: { packageManager: string } = JSON.parse(
+  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+)
+
 const roots: string[] = []
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
@@ -30,7 +34,7 @@ afterEach(() => {
 function project(packages: readonly string[]): string {
   const root = mkdtempSync(join(tmpdir(), 'officina-workspace-'))
   roots.push(root)
-  writeFileSync(join(root, 'package.json'), '{ "name": "radice", "private": true }\n')
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'radice', private: true, packageManager }))
   if (packages.length > 0) writeFileSync(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - apps/*\n')
   for (const name of packages) {
     mkdirSync(join(root, 'apps', name), { recursive: true })
@@ -45,7 +49,9 @@ function detect(script: string, root: string): { status: number | null; stdout: 
   const { status, stdout } = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
     cwd: root,
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, GITHUB_OUTPUT: output },
+    stdio: ['ignore', 'pipe', 'inherit'],
+    // Corepack scarica la versione di pnpm che non ha in cache: con la rete spenta esce subito con il motivo.
+    env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, COREPACK_ENABLE_NETWORK: '0' },
   })
   return { status, stdout, output: readFileSync(output, 'utf8') }
 }
