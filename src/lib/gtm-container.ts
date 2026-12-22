@@ -162,6 +162,7 @@ export function extractTriggers(container: ContainerResource): Trigger[] {
     if (definition.function !== GA4_EVENT_TAG) continue
     const name = definition.vtp_eventName
     const eventName = typeof name === 'string' ? name : `tag #${String(tag)}`
+    const namedByEvent = macroKind(container.macros, macroIndex(name)) === 'event'
     const rules = container.rules.map(clausesOf)
     const blocked = rules.some((clauses) => targets(clauses, 'block', tag))
 
@@ -169,6 +170,7 @@ export function extractTriggers(container: ContainerResource): Trigger[] {
       const trigger: Trigger = { eventName, firesOn: [], selectors: [], urlContains: [], unsupported: [] }
       if (blocked) trigger.unsupported.push('a `block` rule targets this tag')
       conditionsOf(clauses, container, trigger)
+      if (namedByEvent) trigger.eventName = trigger.firesOn[0] ?? eventName
       triggers.push(trigger)
     }
   }
