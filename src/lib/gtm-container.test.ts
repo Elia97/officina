@@ -139,6 +139,18 @@ describe('extractTriggers', () => {
     expect(extractTriggers(unnamed)[0]?.eventName).toBe('tag #0')
   })
 
+  it.each([
+    ['{{Event}} without a Custom Event condition', { function: '__e' }],
+    ['a variable other than {{Event}}', { function: '__v', vtp_name: 'form_name' }],
+  ])('names by its index a tag whose event name is %s', (_, macro) => {
+    const variable = container({
+      macros: [macro],
+      tags: [{ function: '__gaawe', vtp_eventName: ['macro', 0] }],
+      rules: [[['add', 0]]],
+    })
+    expect(extractTriggers(variable)[0]?.eventName).toBe('tag #0')
+  })
+
   it('emits one trigger per rule that adds the tag', () => {
     const twice = container({
       tags: [{ function: '__gaawe', vtp_eventName: 'x' }],
