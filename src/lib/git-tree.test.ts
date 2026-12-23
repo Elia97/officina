@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -70,6 +70,22 @@ describe('worktreeTree', () => {
     enterLoose('officina-tree-none-')
 
     expect(() => worktreeTree()).toThrow()
+  })
+})
+
+describe("worktreeTree e la data dell'indice", () => {
+  it("rilegge un file riscritto con la dimensione e la data che ha nell'indice", () => {
+    repoWithChange((write) => write('a.txt', 'uno\n'))
+    const checkout = new Date('2026-01-01T00:00:00Z')
+    // Il ctime non si può impostare da programma, e git di default lo confronta per riconoscere un file cambiato.
+    git('config', 'core.trustctime', 'false')
+    utimesSync('a.txt', checkout, checkout)
+    git('update-index', '--refresh')
+    utimesSync('.git/index', checkout, checkout)
+    writeFileSync('a.txt', 'due\n')
+    utimesSync('a.txt', checkout, checkout)
+
+    expect(git('show', `${worktreeTree()}:a.txt`)).toBe('due')
   })
 })
 
