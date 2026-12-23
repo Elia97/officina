@@ -8,7 +8,9 @@ const MAX_EXCERPT_LINES = 60
 
 const OTHER_SHELL_SYNTAX = /[|;&`]|\$\(/
 
-const AFTER_CI = ['audit:diff', 'build']
+// Da `build` in poi l'ordine è quello di actions/ci/action.yml. `check:secrets` resta lì: senza i canary,
+// che in locale mancano, esce verde anche se non ha verificato nessuna chiave.
+const AFTER_CI = ['audit:diff', 'build', 'perf:bundle', 'check:links']
 
 const stepOf = (command: string): Step => ({ name: /^pnpm run (\S+)$/.exec(command)?.[1] ?? command, command })
 
