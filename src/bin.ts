@@ -44,13 +44,17 @@ const GROUPS: Record<string, (args: string[]) => { load: Loader | undefined; arg
       ? { load: () => import('./gen/icons.ts'), args: args.slice(1) }
       : { load: () => import('./gen/run.ts'), args },
   doctor: (args) => ({ load: () => import('./checks/doctor.ts'), args }),
-  gate: (args) => ({ load: () => import('./checks/gate.ts'), args }),
+  gate: (args) => ({ load: args.length === 0 ? () => import('./checks/gate.ts') : undefined, args }),
   migrate: (args) => ({ load: () => import('./checks/migrate.ts'), args }),
   scope: (args) => ({ load: () => import('./checks/scope.ts'), args }),
   signoff: (args) => ({ load: () => import('./checks/signoff.ts'), args }),
 }
 
 export async function run(argv: string[]): Promise<number> {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(USAGE)
+    return 0
+  }
   const [group = '', ...rest] = argv
   const { load, args } = GROUPS[group]?.(rest) ?? { load: undefined, args: [] }
   if (!load) {

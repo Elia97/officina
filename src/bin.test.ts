@@ -81,3 +81,26 @@ describe('officina', () => {
     expect(lines.join('\n')).toContain('src/components/ui/heading.astro')
   })
 })
+
+describe('officina --help', () => {
+  it.each([
+    [['--help']],
+    [['-h']],
+    [['gate', '--help']],
+    [['gate', '-h']],
+    [['check', 'routes', '--help']],
+    [['gen', 'section', '-h']],
+  ])("%j stampa l'uso su stdout ed esce 0, senza lanciare il comando", async (argv) => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    expect(await run(argv)).toBe(0)
+    expect(log.mock.calls).toEqual([[expect.stringMatching(/^Uso:/)]])
+  })
+
+  it("gate con un argomento stampa l'uso su stderr ed esce 2, senza lanciare i controlli", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(await run(['gate', '--nope'])).toBe(2)
+    expect(error.mock.calls).toEqual([[expect.stringMatching(/^Uso:/)]])
+  })
+})
