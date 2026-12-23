@@ -128,6 +128,7 @@ runs:
     - run: pnpm dlx vercel@68.7.0 build --prod
       shell: bash
       env:
+        VERCEL_ENV: production
         VERCEL_TOKEN: ${{ inputs.vercel-token }}
         VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
         VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}

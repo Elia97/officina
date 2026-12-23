@@ -67,6 +67,14 @@ describe('il deploy e i controlli', () => {
   })
 })
 
+describe('il deploy e la build', () => {
+  it('`vercel build --prod` riceve `VERCEL_ENV: production`, che un sito può leggere per fermarla', () => {
+    const build = runs.steps[position((run) => /^pnpm dlx vercel@\S+ build --prod$/.test(run))]
+
+    expect(build?.env).toMatchObject({ VERCEL_ENV: 'production' })
+  })
+})
+
 describe('il deploy e le migrazioni', () => {
   it('le applica dopo i controlli di `vercel pull`, subito prima della build, solo quando il progetto dichiara `migrate`', () => {
     const order = [
