@@ -37,6 +37,8 @@ pnpm add -D @elia97/officina
 }
 ```
 
+`officina --help`, o `-h`, stampa i comandi ed esce 0; dopo un comando, come in `officina gate --help`, fa lo stesso e il comando non parte.
+
 I gate leggono dalla cartella corrente, che deve essere la radice del repository. Opzioni comuni dei gate sui sorgenti: `--diff`, `--base <ref>`, `--head <ref>`, `--strict`, `--format text|github`.
 
 `check language` vuole in italiano i commenti del codice e i Markdown di documentazione. Lascia fuori per intero ciò che non è documentazione del progetto: i dizionari di `src/i18n/strings/` e i Markdown sotto `src/content/`, che sono copy nelle lingue del sito; le fonti del cliente in `docs/sources/`; i `CHANGELOG.md`, generati in inglese. Un file YAML di `src/content/` invece è codice, e i suoi commenti si controllano come altrove.
@@ -324,7 +326,7 @@ Perché le action non restino ferme per sempre, Dependabot di questo repository 
 
 ## gate
 
-`officina gate` lancia i controlli completi di un progetto prima di una PR, e stampa poco: è fatto per chi li legge da una conversazione con un agente. I passi sono i pezzi dello script `ci` di `package.json`, divisi sugli `&&`, poi `audit:diff` e `build` se il progetto li ha. Se `ci` contiene altra sintassi di shell (`||`, `|`, `;`, `&`, `` ` ``, `$(`), dividerlo ne cambierebbe il significato, e si lancia intero come un passo solo. Un pezzo come `biome ci .` gira con i binari del progetto davanti al `PATH`, come farebbe `pnpm run`.
+`officina gate` lancia i controlli completi di un progetto prima di una PR, e stampa poco: è fatto per chi li legge da una conversazione con un agente. I passi sono i pezzi dello script `ci` di `package.json`, divisi sugli `&&`, poi `audit:diff` e `build` se il progetto li ha. Se `ci` contiene altra sintassi di shell (`||`, `|`, `;`, `&`, `` ` ``, `$(`), dividerlo ne cambierebbe il significato, e si lancia intero come un passo solo. Un pezzo come `biome ci .` gira con i binari del progetto davanti al `PATH`, come farebbe `pnpm run`. Il comando non ha argomenti: con uno qualsiasi stampa l'uso ed esce 2, senza lanciare niente.
 
 ```
 officina gate — 12 passi: i 10 di ci, audit:diff, build
