@@ -26,7 +26,7 @@ const USAGE = `Uso:
   officina gen [generatore]         section, page, component, collection, più quelli del progetto
   officina gen icons                le icone del manifest da public/favicon.svg
   officina doctor                   cosa manca al progetto perché i generatori funzionino
-  officina gate                     i controlli completi, ci, audit:diff e build, con una riga per passo verde
+  officina gate                     i controlli completi, ci, audit:diff, build, perf:bundle e check:links, con una riga per passo verde
   officina migrate --script <nome>  le migrazioni sotto database.migrationUrlKey: da TEST_DATABASE_URL, o con --production da PRODUCTION_DATABASE_URL
   officina scope                    in actions/ci, docs-only=true se la PR o il push toccano solo documenti, release-only=true se solo i file di una release, gate=true se il commit ha lo stato gate verde
   officina signoff [ref]            lo stato gate verde sul commit, HEAD se manca, se il suo tree è quello dell'ultimo gate verde

@@ -65,6 +65,33 @@ describe('gateSteps', () => {
   })
 })
 
+describe('gateSteps, i controlli sulla build', () => {
+  it('dopo la build misura la build, nell’ordine della CI e senza check:secrets', () => {
+    const plan = gateSteps({
+      'check:secrets': 'officina check secrets',
+      'check:links': 'officina check links',
+      'perf:bundle': 'officina check bundle',
+      build: 'astro build',
+      'audit:diff': 'fallow audit',
+      ci: 'pnpm run test',
+    })
+
+    expect('error' in plan || plan.steps.map((step) => step.command)).toEqual([
+      'pnpm run test',
+      'pnpm run audit:diff',
+      'pnpm run build',
+      'pnpm run perf:bundle',
+      'pnpm run check:links',
+    ])
+  })
+
+  it('in un monorepo, che alla radice non ha perf:bundle né check:links, finisce con la build', () => {
+    const plan = gateSteps({ ci: 'pnpm run test', 'audit:diff': 'fallow audit', build: 'pnpm -r build' })
+
+    expect('error' in plan || plan.steps.map((step) => step.name)).toEqual(['test', 'audit:diff', 'build'])
+  })
+})
+
 describe('output di un passo', () => {
   // Due righe di `biome ci` scritte su un file: colori carattere per carattere e un link OSC 8.
   const BIOME =
