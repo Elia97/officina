@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -97,7 +97,12 @@ export function worktreeTree(): string {
   const dir = mkdtempSync(join(tmpdir(), 'officina-tree-'))
   const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') }
   try {
-    if (existsSync(index)) copyFileSync(index, env.GIT_INDEX_FILE)
+    if (existsSync(index)) {
+      // Git rilegge i file con data uguale o successiva a quella dell'indice, anche a dimensione invariata.
+      const seconds = Math.floor(statSync(index).mtimeMs / 1000)
+      copyFileSync(index, env.GIT_INDEX_FILE)
+      utimesSync(env.GIT_INDEX_FILE, seconds, seconds)
+    }
     git(['add', '--all'], { env })
     return git(['write-tree'], { env }).trim()
   } finally {
