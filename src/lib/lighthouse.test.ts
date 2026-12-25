@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { baseUrlArg, type LighthouseRc, lighthouseConfig } from './lighthouse.ts'
+import { baseUrlArg, type LighthouseRc, lhciCommand, lighthouseConfig } from './lighthouse.ts'
 
 const rc = (): LighthouseRc => ({
   ci: {
@@ -181,5 +181,18 @@ describe('baseUrlArg', () => {
 
   it.each(['acme.test', 'ftp://acme.test'])('rifiuta %s, che non è un sito da visitare', (arg) => {
     expect(baseUrlArg([arg]).error).toContain(`${arg} non è un URL http(s)`)
+  })
+})
+
+describe('lhciCommand', () => {
+  const lhci = ['pnpm', 'dlx', '@lhci/cli', 'autorun']
+
+  it('sotto WSL passa dallo script che sceglie il Chromium di Linux', () => {
+    const kernel = '6.18.33.2-microsoft-standard-WSL2'
+    expect(lhciCommand(lhci, kernel, '/sh/with-chrome.sh')).toEqual(['bash', '/sh/with-chrome.sh', ...lhci])
+  })
+
+  it("altrove, come in CI, resta com'è", () => {
+    expect(lhciCommand(lhci, '6.11.0-1018-azure', '/sh/with-chrome.sh')).toEqual(lhci)
   })
 })
