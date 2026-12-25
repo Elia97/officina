@@ -27,13 +27,15 @@ for entry in \
   package/dist/bundle.js \
   package/dist/icons.js \
   package/dist/sh/lhci-local.sh \
+  package/dist/sh/chrome.sh \
+  package/dist/sh/with-chrome.sh \
   package/presets/lefthook.yml \
   package/presets/biome.base.json \
   package/presets/biome.monorepo.json; do
   grep -qx "${entry}" <<< "${ENTRIES}" || fail "manca dal tarball: ${entry#package/}"
 done
 grep -q '^package/dist/gen/templates/' <<< "${ENTRIES}" || fail "manca dal tarball: dist/gen/templates/"
-echo "✓ dist, preset, template dei generatori e lo script di Lighthouse"
+echo "✓ dist, preset, template dei generatori e gli script di Lighthouse"
 
 echo "→ engines rifiuta un Node in cui import.meta.main non esiste"
 tar -xzf "${TARBALL}" -C "${WORK}" package/package.json

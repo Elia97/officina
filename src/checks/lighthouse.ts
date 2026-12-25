@@ -2,14 +2,14 @@
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { release, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { missingInput } from '../lib/cli.ts'
 import { loadConfig } from '../lib/config.ts'
-import { baseUrlArg, type LighthouseRc, lighthouseConfig, seoAssertions } from '../lib/lighthouse.ts'
+import { baseUrlArg, type LighthouseRc, lhciCommand, lighthouseConfig, seoAssertions } from '../lib/lighthouse.ts'
 import { noindexInBuild, noindexOnSite } from '../lib/lighthouse-noindex.ts'
 import { auditRoutes, expectedRoutes, readPageFiles } from '../lib/routes.ts'
 
@@ -17,12 +17,13 @@ const PAGES_DIR = 'src/pages'
 const RC_FILE = '.lighthouserc.json'
 const HTML_DIR = 'dist/client'
 
+const shellScript = (name: string): string => fileURLToPath(new URL(`../sh/${name}`, import.meta.url))
+
 // Build equivalente alla produzione, server statico e Chrome di Linux: lo script chiama di nuovo
 // questo comando, senza `--local`, quando il server risponde.
 function runLocal(): number {
-  const script = fileURLToPath(new URL('../sh/lhci-local.sh', import.meta.url))
   const env = { ...process.env, OFFICINA_BIN: process.argv[1] }
-  return spawnSync('bash', [script], { stdio: 'inherit', env }).status ?? 1
+  return spawnSync('bash', [shellScript('lhci-local.sh')], { stdio: 'inherit', env }).status ?? 1
 }
 
 type Noindex = { routes: ReadonlySet<string>; note?: string }
@@ -74,9 +75,9 @@ function autorun(resolved: LighthouseRc): number {
   const config = join(dir, 'lighthouserc.json')
   writeFileSync(config, JSON.stringify(resolved, null, 2))
 
-  const { status } = spawnSync('pnpm', ['dlx', '@lhci/cli@0.15.1', 'autorun', `--config=${config}`], {
-    stdio: 'inherit',
-  })
+  const lhci = ['pnpm', 'dlx', '@lhci/cli@0.15.1', 'autorun', `--config=${config}`]
+  const [file = 'pnpm', ...args] = lhciCommand(lhci, release(), shellScript('with-chrome.sh'))
+  const { status } = spawnSync(file, args, { stdio: 'inherit' })
   rmSync(dir, { recursive: true, force: true })
 
   return status ?? 1

@@ -43,6 +43,10 @@ export function baseUrlArg(args: readonly string[]): BaseUrlArg {
   return { error: `${url} non è un URL http(s): passa l'indirizzo di un sito già servito, per esempio https://…` }
 }
 
+export function lhciCommand(command: readonly string[], kernel: string, withChrome: string): string[] {
+  return kernel.toLowerCase().includes('microsoft') ? ['bash', withChrome, ...command] : [...command]
+}
+
 export function seoAssertions(assert: unknown): Assertions | null {
   if (typeof assert !== 'object' || assert === null) return null
   const options = assert as AssertOptions
