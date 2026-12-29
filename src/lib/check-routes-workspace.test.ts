@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -24,6 +25,7 @@ let root = ''
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'officina-routes-'))
+  spawnSync('git', ['init', '--quiet'], { cwd: root })
   for (const [path, content] of Object.entries(FILES)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), content)
@@ -47,7 +49,7 @@ describe('check:routes in un monorepo', () => {
     ].join('\n')
 
     expect(messages('docs/ARCHITECTURE.md', source)).toEqual([
-      'percorso che non esiste: apps/api/src/gone.ts',
+      'percorso che non è nel repository: apps/api/src/gone.ts',
       'sezione che non esiste: packages/ui/README.md § assente',
     ])
   })
@@ -55,18 +57,22 @@ describe('check:routes in un monorepo', () => {
   it('senza pacchetti i percorsi del workspace non si riconoscono e i nomi si cercano solo alla radice', () => {
     const source = '`apps/api/src/gone.ts`, configurate da `drizzle.config.ts`.'
 
-    expect(messages('docs/ARCHITECTURE.md', source, [])).toEqual(['percorso che non esiste: drizzle.config.ts'])
+    expect(messages('docs/ARCHITECTURE.md', source, [])).toEqual([
+      'percorso che non è nel repository: drizzle.config.ts',
+    ])
   })
 
   it('risolve dalla radice del pacchetto un percorso scritto dentro il pacchetto, e se lì manca dalla radice', () => {
     const source = '`src/index.ts`, `src/missing.ts`, `docs/ARCHITECTURE.md` e `apps/api/src/index.ts`.'
 
-    expect(messages('packages/ui/README.md', source)).toEqual(['percorso che non esiste: packages/ui/src/missing.ts'])
+    expect(messages('packages/ui/README.md', source)).toEqual([
+      'percorso che non è nel repository: packages/ui/src/missing.ts',
+    ])
   })
 
   it('cerca un nome anche nei documenti del pacchetto di chi cita', () => {
     expect(messages('apps/api/README.md', 'Vedi `GUIDA.md` e `ASSENTE.md`.')).toEqual([
-      'percorso che non esiste: ASSENTE.md',
+      'percorso che non è nel repository: ASSENTE.md',
     ])
   })
 

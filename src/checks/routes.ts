@@ -4,6 +4,7 @@ import process from 'node:process'
 
 import { findingsFor, isScanned } from '../lib/check-routes.ts'
 import { cliOptions, exitCode, type Finding, printFindings, scopedPaths } from '../lib/cli.ts'
+import { repositoryFiles } from '../lib/repo-files.ts'
 import { workspaceNote, workspacePackages } from '../lib/workspace.ts'
 
 // Esporta main ed esegue solo se lanciato direttamente: la copertura non segue i sottoprocessi,
@@ -13,9 +14,10 @@ export function main(args?: string[]): number {
   const packages = workspacePackages(process.cwd())
   const paths = scopedPaths(options, (path) => isScanned(path, packages))
 
+  const inRepository = repositoryFiles()
   const findings: Finding[] = []
   for (const path of paths)
-    for (const f of findingsFor(path, readFileSync(path, 'utf8'), packages))
+    for (const f of findingsFor(path, readFileSync(path, 'utf8'), packages, inRepository))
       findings.push({ path, line: f.line, message: f.message, severity: 'error' })
 
   const scope = options.diff ? ' (solo file toccati dal branch)' : ''

@@ -59,7 +59,9 @@ describe('findingsFor', () => {
   it('segnala un percorso che non esiste, con la sua riga', () => {
     const doc = 'first line\nsee `src/lib/made-up.ts` and nothing else\n'
 
-    expect(findingsFor('sample.md', doc)).toEqual([{ line: 2, message: 'percorso che non esiste: src/lib/made-up.ts' }])
+    expect(findingsFor('sample.md', doc)).toEqual([
+      { line: 2, message: 'percorso che non è nel repository: src/lib/made-up.ts' },
+    ])
   })
 
   it('tace sui percorsi non tracciati per scelta e sui glob', () => {
@@ -86,13 +88,13 @@ describe('findingsFor', () => {
   it('segnala una sezione dentro un file che non esiste', () => {
     const finding = findingsFor('sample.md', 'see `made-up.md` § Something')
 
-    expect(finding).toEqual([{ line: 1, message: 'sezione in un file che non esiste: made-up.md' }])
+    expect(finding).toEqual([{ line: 1, message: 'sezione in un file che non è nel repository: made-up.md' }])
   })
 
   it('un file citato per percorso e per sezione è un difetto solo', () => {
     const finding = findingsFor('sample.md', 'see `docs/made-up.md` § Something')
 
-    expect(finding).toEqual([{ line: 1, message: 'percorso che non esiste: docs/made-up.md' }])
+    expect(finding).toEqual([{ line: 1, message: 'percorso che non è nel repository: docs/made-up.md' }])
   })
 
   // I percorsi si cercano tutti prima delle sezioni, quindi senza riordino un difetto di riga 1

@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 
 import type { Hit } from './cli.ts'
 import { DRIZZLE_CONFIG } from './database-auth.ts'
 import { blankFences, blankSpans, linkDestinations } from './markdown.ts'
+import { type InRepository, repositoryFiles } from './repo-files.ts'
 import { pathReference, resolveTarget } from './route-targets.ts'
 import { locate } from './workspace.ts'
 
@@ -58,6 +59,11 @@ interface Reference {
   target: string
 }
 
+interface Project {
+  packages: readonly string[]
+  inRepository: InRepository
+}
+
 const isIgnored = (path: string, packages: readonly string[]) =>
   IGNORED.some((re) => re.test(locate(path, packages).local))
 
@@ -96,19 +102,19 @@ const references = (text: string, pattern: RegExp): Reference[] =>
 
 const abbreviated = (target: string) => target.includes('*') || target.split('/').includes('...')
 
-const pathReferences = (path: string, flat: string, packages: readonly string[]): Reference[] =>
+const pathReferences = (path: string, flat: string, { packages, inRepository }: Project): Reference[] =>
   references(flat, pathReference(packages))
     .filter(({ target }) => !abbreviated(target))
-    .map(({ index, target }) => ({ index, target: resolveTarget(path, target, packages) }))
+    .map(({ index, target }) => ({ index, target: resolveTarget(path, target, packages, inRepository) }))
 
-function nameReferences(path: string, flat: string, packages: readonly string[]): Reference[] {
+function nameReferences(path: string, flat: string, { packages, inRepository }: Project): Reference[] {
   const { local } = locate(path, packages)
   if (local === ROADMAP || CHANGELOG.test(path) || SITE_CONTENT.test(local)) return []
   const labels = [...flat.matchAll(LINK_TEXT)].map(({ index, 0: text }) => ({ start: index, end: index + text.length }))
   const inLabel = (index: number) => labels.some(({ start, end }) => index > start && index < end)
   return references(flat, NAME_REFERENCE)
     .filter(({ index, target }) => (ROOT_DOCUMENT.test(target) || ROOT_CONFIG.has(target)) && !inLabel(index))
-    .map(({ index, target }) => ({ index, target: resolveTarget(path, target, packages) }))
+    .map(({ index, target }) => ({ index, target: resolveTarget(path, target, packages, inRepository) }))
 }
 
 const linkTarget = (from: string, destination: string): string | undefined =>
@@ -126,27 +132,28 @@ function linkReferences(path: string, code: string, packages: readonly string[])
 
 const escapes = (target: string) => target === '..' || target.startsWith('../')
 
-const isMissing = (target: string, packages: readonly string[]) =>
-  !isIgnored(target, packages) && (escapes(target) || !existsSync(target))
+const isMissing = (target: string, { packages, inRepository }: Project) =>
+  !isIgnored(target, packages) && (escapes(target) || !inRepository(target))
 
 interface Scan {
   path: string
   flat: string
   lineOf: (index: number) => number
-  packages: readonly string[]
+  project: Project
 }
 
-function sectionFindings({ path, flat, lineOf, packages }: Scan, missing: Set<string>): Hit[] {
+function sectionFindings({ path, flat, lineOf, project }: Scan, missing: Set<string>): Hit[] {
+  const { packages, inRepository } = project
   const findings: Hit[] = []
   for (const match of flat.matchAll(SECTION_REFERENCE)) {
     const [, file, title] = match
     /* v8 ignore next -- i due gruppi sono obbligatori nella regex, ma noUncheckedIndexedAccess pretende la guardia */
     if (!file || !title) continue
     const line = lineOf(match.index)
-    const target = resolveTarget(path, file, packages)
+    const target = resolveTarget(path, file, packages, inRepository)
     if (isIgnored(target, packages) || missing.has(`${line}:${target}`)) continue
-    if (!existsSync(target)) {
-      findings.push({ line, message: `sezione in un file che non esiste: ${target}` })
+    if (!inRepository(target)) {
+      findings.push({ line, message: `sezione in un file che non è nel repository: ${target}` })
       continue
     }
     const cited = normalizeTitle(title)
@@ -156,7 +163,13 @@ function sectionFindings({ path, flat, lineOf, packages }: Scan, missing: Set<st
   return findings
 }
 
-export function findingsFor(path: string, source: string, packages: readonly string[] = []): Hit[] {
+export function findingsFor(
+  path: string,
+  source: string,
+  packages: readonly string[] = [],
+  inRepository: InRepository = repositoryFiles(),
+): Hit[] {
+  const project = { packages, inRepository }
   const fenced = blankFences(source)
   // Un titolo va a capo come qualunque prosa: si cerca su testo continuo. La sostituzione è uno a
   // uno, quindi gli offset restano quelli del sorgente e la riga si conta da lì.
@@ -164,17 +177,17 @@ export function findingsFor(path: string, source: string, packages: readonly str
   const lineOf = (index: number) => source.slice(0, index).split('\n').length
   const missing = new Map<string, { line: number; target: string }>()
   for (const { index, target } of [
-    ...pathReferences(path, flat, packages),
-    ...nameReferences(path, flat, packages),
+    ...pathReferences(path, flat, project),
+    ...nameReferences(path, flat, project),
     ...linkReferences(path, blankSpans(fenced), packages),
   ]) {
     const line = lineOf(index)
-    if (isMissing(target, packages)) missing.set(`${line}:${target}`, { line, target })
+    if (isMissing(target, project)) missing.set(`${line}:${target}`, { line, target })
   }
   const paths = [...missing.values()].map(({ line, target }) => ({
     line,
-    message: `percorso che non esiste: ${target}`,
+    message: `percorso che non è nel repository: ${target}`,
   }))
-  const sections = sectionFindings({ path, flat, lineOf, packages }, new Set(missing.keys()))
+  const sections = sectionFindings({ path, flat, lineOf, project }, new Set(missing.keys()))
   return [...paths, ...sections].sort((a, b) => a.line - b.line)
 }
