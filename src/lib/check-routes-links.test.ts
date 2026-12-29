@@ -5,7 +5,7 @@ import { findingsFor } from './check-routes.ts'
 
 useFixtureProject()
 
-const missing = (line: number, target: string) => ({ line, message: `percorso che non esiste: ${target}` })
+const missing = (line: number, target: string) => ({ line, message: `percorso che non è nel repository: ${target}` })
 
 describe('findingsFor: i link markdown', () => {
   it('segue i link relativi, anche verso una cartella e verso la cartella sopra', () => {
@@ -45,7 +45,7 @@ describe('findingsFor: i link markdown', () => {
   it("un link che non risolve non spegne il rimando a sezione di un'altra riga", () => {
     expect(findingsFor('README.md', '[guida](guida.md)\n\nvedi `guida.md` § Uso\n')).toEqual([
       missing(1, 'guida.md'),
-      { line: 3, message: 'sezione in un file che non esiste: guida.md' },
+      { line: 3, message: 'sezione in un file che non è nel repository: guida.md' },
     ])
   })
 })

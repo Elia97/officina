@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +12,7 @@ let root = ''
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'officina-routes-'))
+  spawnSync('git', ['init', '--quiet'], { cwd: root })
   mkdirSync(join(root, 'drizzle/meta'), { recursive: true })
   writeFileSync(join(root, 'drizzle.config.ts'), 'export default {}\n')
   writeFileSync(join(root, 'drizzle/meta/_journal.json'), '{}\n')
@@ -28,7 +30,7 @@ describe('findingsFor in un progetto con drizzle', () => {
     const doc = '`drizzle.config.ts` scrive `drizzle/meta/_journal.json` e `drizzle/0001_ordini.sql`\n'
 
     expect(findingsFor('docs/ARCHITECTURE.md', doc)).toEqual([
-      { line: 1, message: 'percorso che non esiste: drizzle/0001_ordini.sql' },
+      { line: 1, message: 'percorso che non è nel repository: drizzle/0001_ordini.sql' },
     ])
   })
 })
