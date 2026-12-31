@@ -31,6 +31,6 @@ runs:
         pnpm exec astro sync || echo "::warning::astro sync non è riuscito: si prosegue senza i tipi generati"
       shell: bash
 
-    - name: 'fallow review (informativa: un verdetto non blocca)'
-      run: pnpm exec fallow review --brief
+    - name: 'fallow audit --brief (informativa: un verdetto non blocca)'
+      run: pnpm exec fallow audit --brief
       shell: bash
