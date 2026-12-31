@@ -59,7 +59,7 @@
     "@biomejs/biome": "2.6.12",
     "@types/node": "^24.19.4",
     "@vitest/coverage-v8": "^4.1.11",
-    "fallow": "^3.26.0",
+    "fallow": "^4.1.0",
     "typescript": "^7.0.2",
     "vitest": "^4.1.11"
   },
