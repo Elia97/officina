@@ -50,7 +50,7 @@
     "test": "vitest run --coverage",
     "format": "biome check --write .",
     "check:comments": "node src/bin.ts check comments --strict",
-    "check:deadcode": "fallow dead-code",
+    "check:deadcode": "fallow dead-code && fallow architecture",
     "check:health": "fallow health --complexity --coverage coverage/coverage-final.json",
     "ci": "biome ci --error-on-warnings . && pnpm run typecheck && pnpm run check:deadcode && pnpm run check:comments && pnpm run test && pnpm run check:health",
     "test:pack": "bash scripts/pack-test.sh"
@@ -59,7 +59,7 @@
     "@biomejs/biome": "2.6.12",
     "@types/node": "^24.19.4",
     "@vitest/coverage-v8": "^4.1.11",
-    "fallow": "^3.26.0",
+    "fallow": "^4.1.0",
     "typescript": "^7.0.2",
     "vitest": "^4.1.11"
   },
